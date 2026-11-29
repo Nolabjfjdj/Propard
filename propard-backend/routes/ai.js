@@ -404,7 +404,7 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
         type: 'function',
         function: {
           name: 'get_propard_code_info',
-          description: 'Consulter en lecture seule le code source public ou les commits récents du dépôt officiel Propard. Utilise cet outil pour vérifier une implémentation réelle, une fonctionnalité technique ou les changements récents. Scopes disponibles : overview, ai, authentication, friends, groups, files, calls, notifications, staff, encryption, recent_changes.',
+          description: 'Consulter en lecture seule des extraits ciblés du code source public ou les commits récents du dépôt officiel Propard. Fournis une question précise dans query afin de sélectionner les lignes pertinentes. Utilise cet outil pour vérifier une implémentation réelle, une fonctionnalité technique ou les changements récents. Scopes disponibles : overview, ai, authentication, friends, groups, files, calls, notifications, staff, encryption, recent_changes.',
           parameters: {
             type: 'object',
             properties: {
