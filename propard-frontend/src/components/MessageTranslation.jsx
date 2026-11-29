@@ -105,7 +105,6 @@ export default function MessageTranslation({ text }) {
     setLoading(true);
     setStatus('Vérification des modèles de traduction…');
     setTranslatedText('');
-    setFallbackAvailable(false);
     setDownloadProgress(null);
 
     let translator;
