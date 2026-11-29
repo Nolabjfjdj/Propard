@@ -773,10 +773,16 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
         temperature: 0.4,
         max_completion_tokens: 1200
       });
+      const finalMessages = requestMessages
+        .filter(message => !(message.role === 'assistant' && Array.isArray(message.tool_calls)))
+        .map(message => message.role === 'tool'
+          ? {
+              role: 'user',
+              content: `Résultat de l’outil consulté : ${message.content}`
+            }
+          : message);
       completion = await createGroqCompletion({
-        messages: requestMessages,
-        tools: selectedTools,
-        tool_choice: 'none',
+        messages: finalMessages,
         temperature: 0.4,
         max_completion_tokens: 1200
       });
