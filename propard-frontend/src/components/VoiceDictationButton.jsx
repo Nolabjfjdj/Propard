@@ -85,7 +85,7 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setTranscribing(true);
-        setError('Transcription en cours…');
+        setError('Transcription via Propard AI en cours…');
         try {
           const transcript = normalizeTranscript(await transcribeAudio(blob, token));
           if (!cancelledRef.current) {
@@ -102,6 +102,7 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
       };
       recorder.start(250);
       setRecording(true);
+      setError('Mode de secours actif : l’audio sera transmis à Groq pour transcription.');
       timerRef.current = window.setTimeout(() => {
         if (recorder.state !== 'inactive') recorder.stop();
       }, 90000);
