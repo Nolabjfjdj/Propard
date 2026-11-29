@@ -766,6 +766,20 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
       }
     }
 
+    if (completion?.choices?.[0]?.message?.tool_calls?.length) {
+      logGroqRequestDiagnostics({
+        label: 'final_after_tools',
+        messages: requestMessages,
+        temperature: 0.4,
+        max_completion_tokens: 1200
+      });
+      completion = await createGroqCompletion({
+        messages: requestMessages,
+        temperature: 0.4,
+        max_completion_tokens: 1200
+      });
+    }
+
     let answer = completion?.choices?.[0]?.message?.content || '';
     if (completion?.choices?.[0]?.finish_reason === 'length' && answer.trim()) {
       const continuationMessages = [
