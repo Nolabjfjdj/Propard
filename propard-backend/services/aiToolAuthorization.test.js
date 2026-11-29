@@ -54,3 +54,10 @@ test('rejects malformed arguments and unknown tool names', () => {
   assert.equal(validateToolCall(malformed, [tool('get_my_profile')]).ok, false);
   assert.equal(validateToolCall(call('admin_delete_user', {}), [tool('admin_delete_user')]).ok, false);
 });
+
+test('accepts the read-only Propard repository knowledge tool with a scope', () => {
+  assert.deepEqual(
+    validateToolCall(call('get_propard_code_info', { scope: 'recent_changes' }), [tool('get_propard_code_info')]),
+    { ok: true, name: 'get_propard_code_info', args: { scope: 'recent_changes' } }
+  );
+});
