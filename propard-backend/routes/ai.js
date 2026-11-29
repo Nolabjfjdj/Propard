@@ -431,7 +431,7 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
       if (name === 'prepare_private_message') return /envoyer|envoie|message privé|message prive|écris à|ecris a|écrire à|ecrire a/.test(intent);
       if (name === 'request_last_private_message') return wantsFriends && /dernier message|lire|lis|montre|qu.?est.ce.*dit|répondu|repondu|écrit|ecrit/.test(intent);
       if (name === 'list_my_groups' || name === 'prepare_group_message' || name === 'request_last_group_message') return wantsGroups;
-      if (name === 'get_propard_code_info') return /(code source|dans le code|fonctionnement technique|comment fonctionne|implémentation|implémenté|implémentée|existe dans le code|version actuelle|dernières modifications|changements récents|commits récents|historique des modifications|ajouté récemment|mise à jour récente)/i.test(content);
+      if (name === 'get_propard_code_info') return /(code|technique|implément|vérifier|vérifie|réellement|vraiment|version|mise à jour|modification|commit|récent|existe|fonctionnalité|fonctionne|comment marche)/i.test(content);
       return false;
     });
 
