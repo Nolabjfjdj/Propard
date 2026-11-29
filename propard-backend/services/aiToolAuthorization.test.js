@@ -57,7 +57,7 @@ test('rejects malformed arguments and unknown tool names', () => {
 
 test('accepts the read-only Propard repository knowledge tool with a scope', () => {
   assert.deepEqual(
-    validateToolCall(call('get_propard_code_info', { scope: 'recent_changes' }), [tool('get_propard_code_info')]),
-    { ok: true, name: 'get_propard_code_info', args: { scope: 'recent_changes' } }
+    validateToolCall(call('get_propard_code_info', { scope: 'recent_changes', query: 'derniers commits' }), [tool('get_propard_code_info')]),
+    { ok: true, name: 'get_propard_code_info', args: { scope: 'recent_changes', query: 'derniers commits' } }
   );
 });
