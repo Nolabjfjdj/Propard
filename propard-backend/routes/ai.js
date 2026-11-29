@@ -410,16 +410,22 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
             properties: {
               scope: {
                 type: 'string',
-                enum: ['overview', 'ai', 'authentication', 'friends', 'groups', 'files', 'calls', 'notifications', 'staff', 'encryption', 'recent_changes']
+                enum: ['overview', 'ai', 'authentication', 'friends', 'groups', 'files', 'calls', 'notifications', 'staff', 'encryption', 'recent_changes'],
+                description: 'Périmètre autorisé de consultation.'
               },
               query: {
                 type: 'string',
-                description: 'Question précise de l’utilisateur, utilisée uniquement pour sélectionner les extraits de code pertinents.',
+                description: 'Question précise utilisée pour sélectionner les extraits de code pertinents.',
                 minLength: 1,
                 maxLength: 600
-              }
+              },
+              repository: { type: 'string', description: 'Ancien paramètre ignoré. Le dépôt officiel est fixé côté serveur.' },
+              branch: { type: 'string', description: 'Ancien paramètre ignoré. La branche main est fixée côté serveur.' },
+              path: { type: 'string', description: 'Ancien paramètre accepté uniquement pour reconnaître un chemin exact déjà autorisé. Aucun chemin arbitraire ne sera consulté.' },
+              line_start: { type: 'integer', description: 'Ancien paramètre ignoré.' },
+              line_end: { type: 'integer', description: 'Ancien paramètre ignoré.' }
             },
-            required: ['scope', 'query'],
+            required: [],
             additionalProperties: false
           }
         }
