@@ -53,7 +53,7 @@ test('returns short code excerpts matching the user question', async () => {
   lines[40] = 'function encryptGroupMessage() {';
   lines[41] = '  return encryptWithAesGcm(groupKey, message);';
   lines[42] = '}';
-  const source = lines.join('\\n');
+  const source = lines.join('\n');
   const result = await getPropardCodeInfo({
     scope: 'groups',
     query: 'How does encryptGroupMessage work?',
@@ -69,7 +69,7 @@ test('returns short code excerpts matching the user question', async () => {
 });
 test('uses a separate cache entry for different code questions', async () => {
   let calls = 0;
-  const source = 'function encryptMessage() {}\\nfunction decryptMessage() {}';
+  const source = 'function encryptMessage() {}\nfunction decryptMessage() {}';
   const fetchImpl = async () => {
     calls += 1;
     return new Response(source, { status: 200 });
