@@ -576,7 +576,7 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
       return { error: 'Outil inconnu.' };
     };
 
-    const includePolicy = /(?:cgu|conditions générales|politique de confidentialité|\\bpdc\\b|rgpd|données personnelles|vie privée|confidentialité|adresse ip|ip réelle|conservation des données|suppression des données|droits.*données|cnil|mineur|moins de 15 ans)/i.test(content);
+    const includePolicy = /(?:cgu|conditions générales|politique de confidentialité|\bpdc\b|rgpd|données personnelles|vie privée|confidentialité|adresse ip|ip réelle|conservation des données|suppression des données|droits.*données|cnil|mineur|moins de 15 ans)/i.test(content);
 
     const requestMessages = [
       {
