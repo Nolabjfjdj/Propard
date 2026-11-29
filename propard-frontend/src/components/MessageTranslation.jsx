@@ -91,15 +91,14 @@ export default function MessageTranslation({ text }) {
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(null);
-  const [fallbackAvailable, setFallbackAvailable] = useState(false);
 
   const translate = async () => {
     if (!text || loading) return;
 
     const TranslatorAPI = globalThis.Translator;
     if (!TranslatorAPI || typeof TranslatorAPI.create !== 'function') {
-      setFallbackAvailable(true);
-      setStatus('La traduction locale n’est pas disponible dans ce navigateur. Tu peux utiliser Propard AI en envoyant explicitement le texte à Groq.');
+      setStatus('Traduction locale indisponible. Utilisation automatique de Propard AI via Groq…');
+      await translateWithAI();
       return;
     }
 
@@ -159,8 +158,8 @@ export default function MessageTranslation({ text }) {
       setTranslatedText(result);
       setStatus('Traduit localement sur cet appareil. Le message original reste inchangé.');
     } catch (error) {
-      setFallbackAvailable(true);
-      setStatus((error?.message || 'La traduction locale a échoué.') + ' Tu peux essayer la traduction via Propard AI.');
+      setStatus('La traduction locale a échoué. Utilisation automatique de Propard AI via Groq…');
+      await translateWithAI();
     } finally {
       try {
         await translator?.destroy?.();
@@ -190,8 +189,7 @@ export default function MessageTranslation({ text }) {
         throw new Error('Aucune traduction reçue.');
       }
       setTranslatedText(response.data.translatedText);
-      setStatus('Traduction effectuée via Propard AI.');
-      setFallbackAvailable(false);
+      setStatus('Traduction effectuée via Propard AI. Le texte a été transmis à Groq et n’est plus couvert par le chiffrement de bout en bout pendant ce traitement.');
     } catch (error) {
       setStatus(error.response?.data?.error || error.message || 'La traduction via Propard AI a échoué.');
     } finally {
@@ -236,14 +234,9 @@ export default function MessageTranslation({ text }) {
               <progress value={downloadProgress} max="100" style={{ display: 'block', width: '100%', marginTop: 4 }} />
             </div>
           )}
-          {fallbackAvailable && (
-            <div style={{ width: '100%', padding: 9, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-secondary)', color: 'var(--text-secondary)', fontSize: 11, lineHeight: 1.45 }}>
-              La traduction de secours envoie le texte du message à Propard AI via Groq. Le texte ne reste donc pas protégé par le chiffrement de bout en bout pendant cette opération.
-              <button type="button" onClick={translateWithAI} disabled={loading} style={{ ...controlStyle, display: 'block', marginTop: 8, cursor: loading ? 'wait' : 'pointer' }}>
-                {loading ? 'Traduction…' : 'Autoriser et traduire avec Propard AI'}
-              </button>
-            </div>
-          )}
+          <div style={{ width: '100%', color: 'var(--text-muted)', fontSize: 10, lineHeight: 1.4 }}>
+            Si la traduction locale n’est pas disponible, Propard AI prend automatiquement le relais via Groq. Dans ce cas, le texte du message est transmis à ce prestataire et n’est plus couvert par le chiffrement de bout en bout pendant le traitement.
+          </div>
           {status && <p role="status" style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 10, lineHeight: 1.4 }}>{status}</p>}
         </>
       )}
