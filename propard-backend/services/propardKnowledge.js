@@ -141,7 +141,8 @@ async function getPropardCodeInfo({ scope, query = '', fetchImpl = fetch, now = 
     throw error;
   }
 
-  const key = `scope:${scope}`;
+  const normalizedQuery = String(query || '').trim().toLocaleLowerCase('fr').slice(0, 600);
+  const key = `scope:${scope}:${normalizedQuery}`;
   const cached = readCache(key, now());
   if (cached) return cached;
 
