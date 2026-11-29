@@ -6,7 +6,7 @@ const TOOL_ARGUMENT_KEYS = Object.freeze({
   prepare_group_message: ['groupId', 'content'],
   request_last_private_message: ['recipient', 'direction'],
   request_last_group_message: ['groupId'],
-  get_propard_code_info: ['scope']
+  get_propard_code_info: ['scope', 'query']
 });
 
 function validateToolCall(toolCall, selectedTools) {
