@@ -159,7 +159,7 @@ export default function MessageTranslation({ text }) {
       setStatus('Traduit localement sur cet appareil. Le message original reste inchangé.');
     } catch (error) {
       setStatus('La traduction locale a échoué. Utilisation automatique de Propard AI via Groq…');
-      await translateWithAI();
+      await translateWithAI(true);
     } finally {
       try {
         await translator?.destroy?.();
@@ -172,8 +172,8 @@ export default function MessageTranslation({ text }) {
     }
   };
 
-  const translateWithAI = async () => {
-    if (!text || loading) return;
+  const translateWithAI = async (keepLoading = false) => {
+    if (!text || (loading && !keepLoading)) return;
     setLoading(true);
     setStatus('Traduction via Propard AI…');
     setTranslatedText('');
