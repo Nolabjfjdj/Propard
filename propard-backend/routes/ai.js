@@ -766,23 +766,39 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
       }
     }
 
+    const finalMessages = requestMessages
+      .filter(message => !(message.role === 'assistant' && Array.isArray(message.tool_calls)))
+      .map(message => {
+        if (message.role === 'tool') {
+          return {
+            role: 'user',
+            content: `Résultat de l’outil consulté : ${message.content}`
+          };
+        }
+        if (message.role === 'system' && message.content.includes('CONSULTATION DU CODE PUBLIC PROPARD')) {
+          return {
+            ...message,
+            content: 'CONSULTATION DU CODE PUBLIC PROPARD : les consultations demandées ont déjà été effectuées. Utilise uniquement les résultats présents dans la conversation pour rédiger la réponse. Ne tente aucun nouvel appel d’outil.'
+          };
+        }
+        return message;
+      });
+    const finalInstructionIndex = finalMessages.findIndex(message => message.role !== 'system');
+    finalMessages.splice(finalInstructionIndex < 0 ? finalMessages.length : finalInstructionIndex, 0, {
+      role: 'system',
+      content: 'PHASE DE RÉPONSE FINALE : les outils ne sont plus disponibles et ne doivent plus être appelés. Les résultats des consultations précédentes sont fournis dans les messages. Réponds maintenant à l’utilisateur à partir de ces résultats. Si une information manque, indique-le clairement au lieu de demander une nouvelle consultation.'
+    });
+
     if (completion?.choices?.[0]?.message?.tool_calls?.length) {
       logGroqRequestDiagnostics({
         label: 'final_after_tools',
-        messages: requestMessages,
+        messages: finalMessages,
         temperature: 0.4,
         max_completion_tokens: 1200
       });
-      const finalMessages = requestMessages
-        .filter(message => !(message.role === 'assistant' && Array.isArray(message.tool_calls)))
-        .map(message => message.role === 'tool'
-          ? {
-              role: 'user',
-              content: `Résultat de l’outil consulté : ${message.content}`
-            }
-          : message);
       completion = await createGroqCompletion({
         messages: finalMessages,
+        tool_choice: 'none',
         temperature: 0.4,
         max_completion_tokens: 1200
       });
@@ -792,7 +808,7 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
     if (completion?.choices?.[0]?.finish_reason === 'length' && answer.trim()) {
       const continuationMessages = [
 
-          ...requestMessages,
+          ...finalMessages,
           { role: 'assistant', content: answer },
           { role: 'user', content: 'Ta réponse a été interrompue par la limite de génération. Continue exactement à partir du dernier caractère, sans répéter ce qui précède, puis termine toutes tes phrases et tous tes tableaux.' }
       ];
