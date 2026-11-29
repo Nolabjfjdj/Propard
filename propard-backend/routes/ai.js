@@ -775,6 +775,8 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
       });
       completion = await createGroqCompletion({
         messages: requestMessages,
+        tools: selectedTools,
+        tool_choice: 'none',
         temperature: 0.4,
         max_completion_tokens: 1200
       });
