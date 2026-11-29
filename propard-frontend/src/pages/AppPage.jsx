@@ -76,6 +76,8 @@ export default function AppPage({
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   const [confirmAction, setConfirmAction] = useState(null);
 
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -1398,7 +1400,7 @@ export default function AppPage({
 
         <button
           style={styles.logoutBtn}
-          onClick={logout}
+          onClick={() => setShowLogoutConfirm(true)}
         >
           Déconnexion
         </button>
@@ -1671,6 +1673,37 @@ export default function AppPage({
           }}
         >
           {grabVisual.content}
+        </div>
+      )}
+
+      {showLogoutConfirm && (
+        <div
+          style={styles.modalOverlay}
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div
+            style={styles.modal}
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 style={styles.modalTitle}>Confirmer la déconnexion</h2>
+            <p style={styles.modalText}>
+              Es-tu sûr de vouloir te déconnecter de Propard ?
+            </p>
+            <button
+              type="button"
+              style={styles.modalBtnCancel}
+              onClick={() => setShowLogoutConfirm(false)}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              style={styles.modalBtnDanger}
+              onClick={logout}
+            >
+              Se déconnecter
+            </button>
+          </div>
         </div>
       )}
 
