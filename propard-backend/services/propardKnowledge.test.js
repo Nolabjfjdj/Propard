@@ -49,14 +49,11 @@ test('returns recent commit metadata without exposing unrelated repository data'
 });
 
 test('returns short code excerpts matching the user question', async () => {
-  const source = [
-    'const unrelated = true;',
-    'const anotherUnrelated = false;',
-    'function encryptGroupMessage() {',
-    '  return encryptWithAesGcm(groupKey, message);',
-    '}',
-    'const trailingUnrelated = 1;'
-  ].join('\\n');
+  const lines = Array.from({ length: 80 }, (_, index) => `const unrelatedLine${index} = 'unused';`);
+  lines[40] = 'function encryptGroupMessage() {';
+  lines[41] = '  return encryptWithAesGcm(groupKey, message);';
+  lines[42] = '}';
+  const source = lines.join('\\n');
   const result = await getPropardCodeInfo({
     scope: 'groups',
     query: 'How does encryptGroupMessage work?',
@@ -67,9 +64,9 @@ test('returns short code excerpts matching the user question', async () => {
   assert.equal(result.files[0].excerpted, true);
   assert.match(result.files[0].content, /encryptGroupMessage/);
   assert.match(result.files[0].content, /encryptWithAesGcm/);
-  assert.ok(result.files[0].content.length < source.length + 30);
+  assert.doesNotMatch(result.files[0].content, /unrelatedLine0/);
+  assert.ok(result.files[0].content.length < source.length);
 });
-
 test('uses a separate cache entry for different code questions', async () => {
   let calls = 0;
   const source = 'function encryptMessage() {}\\nfunction decryptMessage() {}';
