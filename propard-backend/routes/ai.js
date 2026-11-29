@@ -399,7 +399,7 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
             additionalProperties: false
           }
         }
-      }
+      },
       {
         type: 'function',
         function: {
