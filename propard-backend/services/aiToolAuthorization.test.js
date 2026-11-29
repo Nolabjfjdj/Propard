@@ -61,3 +61,25 @@ test('accepts the read-only Propard repository knowledge tool with a scope', () 
     { ok: true, name: 'get_propard_code_info', args: { scope: 'recent_changes', query: 'derniers commits' } }
   );
 });
+
+
+test('normalizes legacy exact encryption file paths without allowing arbitrary paths', () => {
+  const result = validateToolCall(call('get_propard_code_info', {
+    repository: 'Nolabjfjdj/Propard',
+    branch: 'main',
+    path: 'propard-frontend/src/utils/crypto.js',
+    line_start: 1,
+    line_end: 200
+  }), [tool('get_propard_code_info')]);
+  assert.deepEqual(result, {
+    ok: true,
+    name: 'get_propard_code_info',
+    args: {
+      scope: 'encryption',
+      query: 'Analyser les fonctions de chiffrement, stockage et récupération des clés dans les fichiers autorisés.'
+    }
+  });
+  assert.equal(validateToolCall(call('get_propard_code_info', {
+    path: 'propard-backend/.env'
+  }), [tool('get_propard_code_info')]).ok, false);
+});
