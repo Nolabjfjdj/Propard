@@ -47,3 +47,40 @@ test('returns recent commit metadata without exposing unrelated repository data'
   assert.equal(result.commits[0].sha, 'abc123');
   assert.equal(result.commits[0].message, 'Example update');
 });
+
+test('returns short code excerpts matching the user question', async () => {
+  const source = [
+    'const unrelated = true;',
+    'const anotherUnrelated = false;',
+    'function encryptGroupMessage() {',
+    '  return encryptWithAesGcm(groupKey, message);',
+    '}',
+    'const trailingUnrelated = 1;'
+  ].join('\\n');
+  const result = await getPropardCodeInfo({
+    scope: 'groups',
+    query: 'How does encryptGroupMessage work?',
+    now: () => 1900000000002,
+    fetchImpl: async () => new Response(source, { status: 200 })
+  });
+
+  assert.equal(result.files[0].excerpted, true);
+  assert.match(result.files[0].content, /encryptGroupMessage/);
+  assert.match(result.files[0].content, /encryptWithAesGcm/);
+  assert.ok(result.files[0].content.length < source.length + 30);
+});
+
+test('uses a separate cache entry for different code questions', async () => {
+  let calls = 0;
+  const source = 'function encryptMessage() {}\\nfunction decryptMessage() {}';
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response(source, { status: 200 });
+  };
+  const now = () => 1900000000003;
+
+  await getPropardCodeInfo({ scope: 'groups', query: 'encryptMessage', now, fetchImpl });
+  await getPropardCodeInfo({ scope: 'groups', query: 'decryptMessage', now, fetchImpl });
+
+  assert.equal(calls, 2);
+});
