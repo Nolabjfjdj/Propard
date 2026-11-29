@@ -132,7 +132,8 @@ export default function MessageTranslation({ text }) {
       }
 
       if (normalizeLanguageCode(detectedSource) === normalizeLanguageCode(targetLanguage)) {
-        throw new Error('Le message est déjà dans la langue sélectionnée.');
+        setStatus('Le message est déjà dans la langue sélectionnée.');
+        return;
       }
 
       const translationOptions = {
