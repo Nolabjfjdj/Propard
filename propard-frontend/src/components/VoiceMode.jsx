@@ -52,6 +52,7 @@ export default function VoiceMode({ onSend, sending }) {
   const recorderChunksRef = useRef([]);
   const recorderTimerRef = useRef(null);
   const recognitionStartTimeoutRef = useRef(null);
+  const fallbackModeRef = useRef(false);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -249,6 +250,7 @@ export default function VoiceMode({ onSend, sending }) {
   const startRecognition = () => {
     const Recognition = getRecognition();
     if (!Recognition) {
+      fallbackModeRef.current = true;
       setFallbackAvailable(true);
       setStatus('Reconnaissance native indisponible. Propard AI prend automatiquement le relais via Groq.');
       void startFallbackRecording();
@@ -281,6 +283,7 @@ export default function VoiceMode({ onSend, sending }) {
       setListening(false);
       if (event.error !== 'aborted') {
         if (event.error !== 'not-allowed') {
+          fallbackModeRef.current = true;
           setFallbackAvailable(true);
           setStatus('La reconnaissance native a échoué. Propard AI prend automatiquement le relais via Groq.');
           void startFallbackRecording();
@@ -295,11 +298,12 @@ export default function VoiceMode({ onSend, sending }) {
       window.clearTimeout(recognitionStartTimeoutRef.current);
       setListening(false);
       if (modeRef.current === 'classic') {
+        if (fallbackModeRef.current) return;
         activeRef.current = false;
         setActive(false);
         if (transcriptRef.current) sendRecognizedText(transcriptRef.current);
       } else if (modeRef.current === 'direct' && activeRef.current && !processingRef.current) {
-        restartRef.current = window.setTimeout(() => startRecognition(), 450);
+        if (!fallbackModeRef.current) restartRef.current = window.setTimeout(() => startRecognition(), 450);
       }
     };
     recognitionRef.current = recognition;
@@ -310,6 +314,7 @@ export default function VoiceMode({ onSend, sending }) {
         recognitionRef.current = null;
         recognition.abort?.();
         setListening(false);
+        fallbackModeRef.current = true;
         setFallbackAvailable(true);
         setStatus('La reconnaissance native ne démarre pas. Propard AI prend automatiquement le relais via Groq.');
         void startFallbackRecording();
@@ -317,6 +322,7 @@ export default function VoiceMode({ onSend, sending }) {
       setStatus(modeRef.current === 'direct' ? 'Je t’écoute…' : 'Parle maintenant…');
     } catch {
       window.clearTimeout(recognitionStartTimeoutRef.current);
+      fallbackModeRef.current = true;
       setFallbackAvailable(true);
       setStatus('Impossible de démarrer la reconnaissance native. Propard AI prend automatiquement le relais via Groq.');
       void startFallbackRecording();
@@ -331,6 +337,7 @@ export default function VoiceMode({ onSend, sending }) {
     activeRef.current = true;
     setActive(true);
     processingRef.current = false;
+    fallbackModeRef.current = false;
     setFallbackAvailable(false);
     startRecognition();
   };
