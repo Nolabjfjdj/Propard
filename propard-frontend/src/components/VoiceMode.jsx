@@ -250,9 +250,8 @@ export default function VoiceMode({ onSend, sending }) {
     const Recognition = getRecognition();
     if (!Recognition) {
       setFallbackAvailable(true);
-      activeRef.current = false;
-      setActive(false);
-      setStatus('La reconnaissance native est indisponible. Autorise l’enregistrement de secours si tu acceptes que l’audio soit transcrit par Groq.');
+      setStatus('Reconnaissance native indisponible. Propard AI prend automatiquement le relais via Groq.');
+      void startFallbackRecording();
       return;
     }
     if (!activeRef.current || processingRef.current || sending) return;
@@ -281,12 +280,15 @@ export default function VoiceMode({ onSend, sending }) {
       window.clearTimeout(recognitionStartTimeoutRef.current);
       setListening(false);
       if (event.error !== 'aborted') {
-        activeRef.current = false;
-        setActive(false);
-        setFallbackAvailable(true);
-        setStatus(event.error === 'no-speech'
-          ? 'Aucune voix détectée. Tu peux utiliser l’enregistrement de secours.'
-          : 'La reconnaissance vocale du navigateur a échoué : ' + event.error + '. Tu peux utiliser l’enregistrement de secours.');
+        if (event.error !== 'not-allowed') {
+          setFallbackAvailable(true);
+          setStatus('La reconnaissance native a échoué. Propard AI prend automatiquement le relais via Groq.');
+          void startFallbackRecording();
+        } else {
+          activeRef.current = false;
+          setActive(false);
+          setStatus('Accès au microphone refusé. Vérifie les autorisations du navigateur.');
+        }
       }
     };
     recognition.onend = () => {
@@ -307,19 +309,17 @@ export default function VoiceMode({ onSend, sending }) {
         if (recognitionRef.current !== recognition) return;
         recognitionRef.current = null;
         recognition.abort?.();
-        activeRef.current = false;
-        setActive(false);
         setListening(false);
         setFallbackAvailable(true);
-        setStatus('La reconnaissance native ne démarre pas. Tu peux autoriser l’enregistrement de secours via Groq.');
+        setStatus('La reconnaissance native ne démarre pas. Propard AI prend automatiquement le relais via Groq.');
+        void startFallbackRecording();
       }, 8000);
       setStatus(modeRef.current === 'direct' ? 'Je t’écoute…' : 'Parle maintenant…');
     } catch {
       window.clearTimeout(recognitionStartTimeoutRef.current);
-      activeRef.current = false;
-      setActive(false);
       setFallbackAvailable(true);
-      setStatus('Impossible de démarrer la reconnaissance native. Tu peux utiliser l’enregistrement de secours.');
+      setStatus('Impossible de démarrer la reconnaissance native. Propard AI prend automatiquement le relais via Groq.');
+      void startFallbackRecording();
     }
   };
 
