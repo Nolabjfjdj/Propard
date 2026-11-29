@@ -433,10 +433,10 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
       const name = tool.function.name;
       if (name === 'get_my_profile') return wantsProfile;
       if (name === 'list_my_friends') return /liste|qui sont|quels sont|mes amis|amis disponibles/.test(intent) && !/envoyer|envoie|message privé|message prive/.test(intent);
-      if (name === 'prepare_private_message') return /(?:envoyer|envoie|écris à|ecris a|écrire à|ecrire a|prépare.*message privé|prepare.*message prive)/.test(intent);
+      if (name === 'prepare_private_message') return /(?:envoyer|envoie|écris à|ecris a|écrire à|ecrire a|prépare.*message privé|prepare.*message prive)/.test(intent) && !/(?:comment|fonctionnement|fonctionne|explique|expliquer)\b/.test(intent);
       if (name === 'request_last_private_message') return wantsFriends && /dernier message|lire|lis|montre|qu.?est.ce.*dit|répondu|repondu|écrit|ecrit/.test(intent);
-      if (name === 'list_my_groups') return /(?:liste|montre|quels sont|quelles sont|affiche).{0,30}mes groupes|mes groupes/.test(intent);
-      if (name === 'prepare_group_message') return /(?:envoyer|envoie|écris|ecris|écrire|ecrire|prépare|prepare).{0,50}(?:message|groupe)|(?:message|groupe).{0,50}(?:envoyer|envoie|écris|ecris|écrire|ecrire|prépare|prepare)/.test(intent);
+      if (name === 'list_my_groups') return /(?:liste|montre|quels sont|quelles sont|affiche).{0,30}mes groupes|mes groupes disponibles/.test(intent);
+      if (name === 'prepare_group_message') return /(?:envoie|écris|ecris|prépare|prepare).{0,40}(?:message).{0,30}(?:groupe|salon)|(?:message).{0,30}(?:groupe|salon).{0,30}(?:envoie|écris|ecris|prépare|prepare)/.test(intent) && !/(?:comment|fonctionnement|fonctionne|explique|expliquer)\b/.test(intent);
       if (name === 'request_last_group_message') return /(?:dernier|dernière|recent|récent).{0,40}(?:message|groupe)|(?:message|groupe).{0,40}(?:dernier|dernière|recent|récent|lire|lis|montre)/.test(intent) && /groupe/.test(intent);
       if (name === 'get_propard_code_info') return /(code|technique|implément|vérifier|vérifie|réellement|vraiment|version|mise à jour|modification|commit|récent|existe|fonctionnalité|fonctionne|comment marche|chiffrement|e2ee)/i.test(content);
       return false;
@@ -576,7 +576,7 @@ router.post('/conversations/:id/messages', messageLimiter, async (req, res) => {
       return { error: 'Outil inconnu.' };
     };
 
-    const includePolicy = /(?:cgu|conditions générales|politique de confidentialité|\bpdc\b|rgpd|données personnelles|vie privée|confidentialité|adresse ip|ip réelle|conservation des données|suppression des données|droits.*données|cnil|mineur|moins de 15 ans)/i.test(content);
+    const includePolicy = /(?:cgu|conditions générales|politique de confidentialité|\bpdc\b|rgpd|données personnelles|vie privée|confidentialité|adresse ip|ip réelle|conservation|conserve|suppression des données|supprimer (?:mon compte|mes données)|effacer mes données|droits.*données|cnil|mineur|moins de 15 ans)/i.test(content);
 
     const requestMessages = [
       {
