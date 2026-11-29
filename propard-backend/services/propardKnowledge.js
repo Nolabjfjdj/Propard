@@ -34,7 +34,7 @@ function writeCache(key, value, now) {
 
 async function fetchText(url, fetchImpl) {
   const response = await fetchImpl(url, {
-    headers: { Accept: 'text/plain, application/vnd.github+json' },
+    headers: { Accept: 'text/plain, application/vnd.github+json', 'User-Agent': 'Propard-AI' },
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) {
@@ -50,7 +50,7 @@ async function fetchText(url, fetchImpl) {
 async function getRecentChanges(fetchImpl) {
   const url = `${API_BASE}/commits?sha=main&per_page=8`;
   const response = await fetchImpl(url, {
-    headers: { Accept: 'application/vnd.github+json' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Propard-AI' },
     signal: AbortSignal.timeout(10000)
   });
   if (!response.ok) {
