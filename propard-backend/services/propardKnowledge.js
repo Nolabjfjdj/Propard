@@ -2,7 +2,9 @@ const REPOSITORY = 'Nolabjfjdj/Propard';
 const RAW_BASE = 'https://raw.githubusercontent.com/Nolabjfjdj/Propard/main/';
 const API_BASE = 'https://api.github.com/repos/Nolabjfjdj/Propard';
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const MAX_FILE_CHARACTERS = 10000;
+const MAX_EXCERPT_CHARACTERS = 2200;
+const MAX_EXCERPT_RANGES = 10;
+const QUERY_STOP_WORDS = new Set(['propard', 'fonctionne', 'fonctionnement', 'technique', 'techniquement', 'comment', 'explique', 'expliquer', 'donne', 'donner', 'code', 'fichier', 'fichiers', 'information', 'informations', 'vraiment', 'réellement', 'cette', 'cette', 'dans', 'avec', 'pour', 'depuis', 'quelle', 'quelles', 'quels', 'est-ce', 'peux', 'peut', 'faire', 'présente', 'présenter']);
 const cache = new Map();
 
 const SCOPES = Object.freeze({
@@ -73,7 +75,58 @@ async function getRecentChanges(fetchImpl) {
   };
 }
 
-async function getPropardCodeInfo({ scope, fetchImpl = fetch, now = Date.now } = {}) {
+function selectRelevantExcerpts(content, query) {
+  const lines = content.split('\n');
+  const terms = [...new Set(String(query || '')
+    .toLocaleLowerCase('fr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .match(/[a-z0-9_]{4,}/g) || [])]
+    .filter(term => !QUERY_STOP_WORDS.has(term))
+    .slice(0, 12);
+
+  const ranked = lines.map((line, index) => {
+    const normalized = line.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const score = terms.reduce((total, term) => total + (normalized.includes(term) ? Math.min(term.length, 10) : 0), 0);
+    return { index, score };
+  }).filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, MAX_EXCERPT_RANGES)
+    .sort((a, b) => a.index - b.index);
+
+  if (!ranked.length) {
+    return {
+      content: lines.slice(0, 35).map((line, index) => `${index + 1}: ${line}`).join('\n').slice(0, 1400),
+      excerpted: true,
+      matchedTerms: []
+    };
+  }
+
+  const selected = new Set();
+  for (const item of ranked) {
+    for (let index = Math.max(0, item.index - 2); index <= Math.min(lines.length - 1, item.index + 2); index += 1) {
+      selected.add(index);
+    }
+  }
+
+  let output = '';
+  let previous = -2;
+  for (const index of [...selected].sort((a, b) => a - b)) {
+    const line = `${index + 1}: ${lines[index]}`;
+    const addition = `${previous === index - 1 ? '' : '\n...\n'}${line}\n`;
+    if (output.length + addition.length > MAX_EXCERPT_CHARACTERS) break;
+    output += addition;
+    previous = index;
+  }
+
+  return {
+    content: output.trim(),
+    excerpted: true,
+    matchedTerms: terms.filter(term => ranked.some(item => lines[item.index].toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(term)))
+  };
+}
+
+async function getPropardCodeInfo({ scope, query = '', fetchImpl = fetch, now = Date.now } = {}) {
   if (scope === 'recent_changes') {
     const key = `recent_changes`;
     const cached = readCache(key, now());
@@ -95,12 +148,13 @@ async function getPropardCodeInfo({ scope, fetchImpl = fetch, now = Date.now } =
   const files = await Promise.all(paths.map(async path => {
     const url = RAW_BASE + path;
     const content = await fetchText(url, fetchImpl);
-    const truncated = content.length > MAX_FILE_CHARACTERS;
+    const excerpt = selectRelevantExcerpts(content, query);
     return {
       path,
       url,
-      truncated,
-      content: truncated ? content.slice(0, MAX_FILE_CHARACTERS) : content
+      excerpted: excerpt.excerpted,
+      matchedTerms: excerpt.matchedTerms,
+      content: excerpt.content
     };
   }));
 
