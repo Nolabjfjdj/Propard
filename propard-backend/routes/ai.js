@@ -775,7 +775,7 @@ UTILISATION DES OUTILS ET CONFIDENTIALITÉ
             content: `Résultat de l’outil consulté : ${message.content}`
           };
         }
-        if (message.role === 'system' && message.content.includes('CONSULTATION DU CODE PUBLIC PROPARD')) {
+        if (message.role === 'system' && /get_propard_code_info|CONSULTATION DU CODE PUBLIC PROPARD/i.test(message.content)) {
           return {
             ...message,
             content: 'CONSULTATION DU CODE PUBLIC PROPARD : les consultations demandées ont déjà été effectuées. Utilise uniquement les résultats présents dans la conversation pour rédiger la réponse. Ne tente aucun nouvel appel d’outil.'
