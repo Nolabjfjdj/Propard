@@ -81,3 +81,31 @@ test('uses a separate cache entry for different code questions', async () => {
 
   assert.equal(calls, 2);
 });
+
+test('keeps the repository knowledge cache bounded', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response('const cacheEntry = true;', { status: 200 });
+  };
+  const now = () => 1900000000010;
+
+  for (let index = 0; index < 257; index += 1) {
+    await getPropardCodeInfo({
+      scope: 'groups',
+      query: `bounded-cache-regression-${index}`,
+      now,
+      fetchImpl
+    });
+  }
+
+  const callsAfterFill = calls;
+  await getPropardCodeInfo({
+    scope: 'groups',
+    query: 'bounded-cache-regression-0',
+    now,
+    fetchImpl
+  });
+
+  assert.equal(calls, callsAfterFill + 1);
+});

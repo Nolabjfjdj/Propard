@@ -2,6 +2,7 @@ const REPOSITORY = 'Nolabjfjdj/Propard';
 const RAW_BASE = 'https://raw.githubusercontent.com/Nolabjfjdj/Propard/main/';
 const API_BASE = 'https://api.github.com/repos/Nolabjfjdj/Propard';
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 256;
 const MAX_EXCERPT_CHARACTERS = 2200;
 const MAX_EXCERPT_RANGES = 10;
 const QUERY_STOP_WORDS = new Set(['propard', 'fonctionne', 'fonctionnement', 'technique', 'techniquement', 'comment', 'explique', 'expliquer', 'donne', 'donner', 'code', 'fichier', 'fichiers', 'information', 'informations', 'vraiment', 'réellement', 'cette', 'cette', 'dans', 'avec', 'pour', 'depuis', 'quelle', 'quelles', 'quels', 'est-ce', 'peux', 'peut', 'faire', 'présente', 'présenter']);
@@ -30,6 +31,15 @@ function readCache(key, now) {
 }
 
 function writeCache(key, value, now) {
+  cache.delete(key);
+  for (const [cachedKey, entry] of cache) {
+    if (entry.expiresAt <= now) cache.delete(cachedKey);
+  }
+  while (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
   cache.set(key, { value, expiresAt: now + CACHE_TTL_MS });
   return value;
 }
