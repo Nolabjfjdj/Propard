@@ -440,7 +440,7 @@ async function deliverScheduledMessages() {
             User.findById(scheduled.sender).select('pendingDeletionAt')
           ]);
           if (!group || !senderAccount || senderAccount.pendingDeletionAt || (group.keyVersion || 1) !== scheduled.keyVersion) {
-            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null } });
+            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } });
             continue;
           }
           let message = await GroupMessage.findOne({ scheduledMessageId: scheduled._id });
