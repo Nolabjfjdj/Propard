@@ -35,9 +35,10 @@ router.get('/', vaultReadLimiter, async (req, res) => {
 
 router.put('/', vaultLimiter, async (req, res) => {
   try {
-    const { version, salt, iv, ciphertext } = req.body || {};
+    const { version, salt, iv, ciphertext, revision } = req.body || {};
     if (
       version !== 1 ||
+      !Number.isSafeInteger(revision) || revision < 0 ||
       !isBase64(salt) ||
       Buffer.from(salt, 'base64').length !== 16 ||
       !isBase64(iv) ||
@@ -50,15 +51,36 @@ router.put('/', vaultLimiter, async (req, res) => {
     }
     const user = await User.findById(req.user.id).select('+e2eeVault');
     if (!user) return res.status(404).json({ error: 'Compte introuvable.' });
-    user.e2eeVault = {
+    const currentRevision = Number.isSafeInteger(user.e2eeVault?.revision)
+      ? user.e2eeVault.revision
+      : 0;
+    if (revision !== currentRevision) {
+      return res.status(409).json({ error: 'Le coffre-fort a été modifié sur un autre appareil. Recharge-le avant de réessayer.', revision: currentRevision });
+    }
+
+    const updatedAt = new Date();
+    const nextVault = {
       version: 1,
+      revision: currentRevision + 1,
       salt,
       iv,
       ciphertext,
-      updatedAt: new Date()
+      updatedAt
     };
-    await user.save();
-    res.json({ success: true, updatedAt: user.e2eeVault.updatedAt });
+    const revisionFilter = [
+      { e2eeVault: null },
+      { 'e2eeVault.revision': currentRevision }
+    ];
+    if (currentRevision === 0) revisionFilter.push({ 'e2eeVault.revision': { $exists: false } });
+
+    const result = await User.updateOne(
+      { _id: req.user.id, $or: revisionFilter },
+      { $set: { e2eeVault: nextVault } }
+    );
+    if (!result.modifiedCount) {
+      return res.status(409).json({ error: 'Le coffre-fort a été modifié sur un autre appareil. Recharge-le avant de réessayer.' });
+    }
+    res.json({ success: true, updatedAt, revision: nextVault.revision });
   } catch (error) {
     console.error('Vault save failed:', error);
     res.status(500).json({ error: 'Impossible d’enregistrer le coffre-fort.' });
