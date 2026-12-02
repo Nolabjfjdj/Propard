@@ -1624,6 +1624,7 @@ export default function AppPage({
             group={selectedGroup}
             token={token}
             userId={user?.id}
+            hideIp={hideIp}
             onBack={handleBack}
             onDeleted={handleGroupDeleted}
             onGrabStart={payload =>
@@ -1642,6 +1643,7 @@ export default function AppPage({
             token={token}
             userId={user?.id}
             hideFriendIps={hideFriendIps}
+            hideIp={hideIp}
             isMobile={isMobile}
             onGrabStart={payload =>
               handleGrabStart(
@@ -1746,6 +1748,7 @@ export default function AppPage({
           group={incomingGroupCall.group}
           userId={user?.id}
           token={token}
+          hideIp={hideIp}
           incomingCall
           callId={incomingGroupCall.callId}
           videoCall={incomingGroupCall.videoCall}
