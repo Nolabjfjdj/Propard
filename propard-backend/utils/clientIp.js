@@ -18,12 +18,12 @@ function getTrustedCloudflareProxy() {
 }
 
 function getClientIp(req) {
-  const remoteAddress = req.socket?.remoteAddress || null;
+  const trustedProxyAddress = typeof req.ip === 'string' ? req.ip.trim() : '';
 
   if (process.env.TRUST_CF_HEADERS === 'true') {
     const isTrustedCloudflare = getTrustedCloudflareProxy();
 
-    if (remoteAddress && isTrustedCloudflare?.(remoteAddress, 0)) {
+    if (trustedProxyAddress && isTrustedCloudflare?.(trustedProxyAddress, 0)) {
       const cloudflareIpv6 = req.get('cf-connecting-ipv6');
       if (typeof cloudflareIpv6 === 'string') {
         const normalized = cloudflareIpv6.trim();
@@ -38,9 +38,7 @@ function getClientIp(req) {
     }
   }
 
-  return typeof remoteAddress === 'string' && net.isIP(remoteAddress)
-    ? remoteAddress
-    : null;
+  return net.isIP(trustedProxyAddress) ? trustedProxyAddress : null;
 }
 
 module.exports = { getClientIp };
