@@ -20,6 +20,8 @@ const {
 }=require('./utils/inputValidation');
 require('dotenv').config();
 
+const SESSION_ENFORCEMENT_START = Math.floor(Date.UTC(2026, 11, 3, 0, 0, 0) / 1000);
+
 if (Buffer.byteLength(process.env.JWT_SECRET || '', 'utf8') < 32) {
   console.error('JWT_SECRET doit contenir au moins 32 octets.');
   process.exit(1);
@@ -392,7 +394,7 @@ async function deliverScheduledMessages() {
           const blocked = (senderAccount?.blockedUsers || []).some(id => id.toString() === scheduled.recipient.toString()) ||
             (recipientAccount?.blockedUsers || []).some(id => id.toString() === scheduled.sender.toString());
           if (!senderAccount || senderAccount.pendingDeletionAt || !recipientAccount || recipientAccount.pendingDeletionAt || !stillFriends || !recipientStillFriends || blocked) {
-            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null } });
+            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } });
             continue;
           }
           let message = await Message.findOne({ scheduledMessageId: scheduled._id });
@@ -472,7 +474,7 @@ async function deliverScheduledMessages() {
         }
         await ScheduledMessage.updateOne(
           { _id: scheduled._id, status: 'processing' },
-          { $set: { status: 'sent', deliveredMessageId: scheduled.recipient ? (await Message.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id : (await GroupMessage.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id, claimedAt: null, content: '' } }
+          { $set: { status: 'sent', deliveredMessageId: scheduled.recipient ? (await Message.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id : (await GroupMessage.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id, claimedAt: null, content: '', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } }
         );
       } catch (error) {
         await ScheduledMessage.updateOne(
@@ -482,7 +484,7 @@ async function deliverScheduledMessages() {
               status: scheduled.attempts >= 9 ? 'failed' : 'pending',
               claimedAt: null,
               nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000),
-              ...(scheduled.attempts >= 9 ? { content: '' } : {})
+              ...(scheduled.attempts >= 9 ? { content: '', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } : {})
             },
             $inc: { attempts: 1 }
           }
@@ -634,13 +636,15 @@ io.use(async(socket,next)=>{
       : 0;
 
     const authenticatedUser=await User.findById(decoded.id)
-      .select('_id sessionVersion bannedAt +revokedSessions');
+      .select('_id sessionVersion bannedAt +revokedSessions +activeSessions');
 
     if(
       !authenticatedUser ||
       authenticatedUser.bannedAt ||
       authenticatedUser.sessionVersion!==tokenSessionVersion ||
-      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti))
+      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti)) ||
+      (decoded.jti && Number.isFinite(decoded.iat) && decoded.iat >= SESSION_ENFORCEMENT_START &&
+        !(authenticatedUser.activeSessions || []).some(session => session.jti === decoded.jti && session.expiresAt > new Date()))
     ){
       return next(new Error('Unauthorized'));
     }
@@ -1741,3 +1745,15 @@ databaseReady
     console.error('❌ Impossible de démarrer MongoDB:',error);
     process.exit(1);
   });
+
+
+process.on('unhandledRejection', reason => {
+  console.error('Unhandled promise rejection:', reason);
+});
+
+process.on('uncaughtException', error => {
+  console.error('Uncaught exception:', error);
+  process.exitCode = 1;
+  server.close(() => process.exit(1));
+  setTimeout(() => process.exit(1), 1000).unref?.();
+});

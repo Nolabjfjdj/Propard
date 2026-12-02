@@ -647,6 +647,9 @@ router.patch('/messages/:messageId/pin', createRateLimiter({
     if (!message || message.deleted) {
       return res.status(404).json({ error: 'Message introuvable.' });
     }
+    if (pinned && message.expiresAt && message.expiresAt <= new Date()) {
+      return res.status(409).json({ error: 'Impossible d’épingler un message déjà expiré.' });
+    }
 
     const userId = req.user.id.toString();
     const senderId = message.sender.toString();

@@ -80,7 +80,8 @@ export default function VoiceCall({
   token,
   onClose,
   incomingOffer,
-  videoCall = false
+  videoCall = false,
+  hideIp = false
 }) {
   const [status, setStatus] = useState(
     incomingOffer ? 'incoming' : 'calling'
@@ -840,7 +841,8 @@ export default function VoiceCall({
         iceServers: [
           ...stunServers,
           nextTurn
-        ]
+        ],
+        iceTransportPolicy: hideIp ? 'relay' : 'all'
       });
 
       peer.restartIce();
@@ -919,19 +921,18 @@ export default function VoiceCall({
       );
 
     console.log(
-      'ICE servers:',
-      iceServersRef.current
-    );
-
-    console.log(
       'TURN servers disponibles:',
       turnServersRef.current.length
     );
 
-    const peer =
-      new RTCPeerConnection(
-        config
-      );
+    if (hideIp && turnServersRef.current.length === 0) {
+      throw new Error('Le masquage de ton IP nécessite un serveur TURN disponible.');
+    }
+
+    const peer = new RTCPeerConnection({
+      ...config,
+      iceTransportPolicy: hideIp ? 'relay' : 'all'
+    });
 
     if (!videoCall && typeof peer.addTransceiver === 'function') {
       peer.addTransceiver('video', { direction: 'sendrecv' });

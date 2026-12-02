@@ -112,7 +112,7 @@ router.delete('/:messageId', scheduleLimiter, async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.messageId)) return res.status(400).json({ error: 'Message programmé invalide.' });
     const result = await ScheduledMessage.updateOne(
       { _id: req.params.messageId, sender: req.user.id, status: 'pending' },
-      { $set: { status: 'cancelled', content: '' } }
+      { $set: { status: 'cancelled', content: '', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } }
     );
     if (!result.modifiedCount) return res.status(404).json({ error: 'Message introuvable, déjà envoyé ou en cours d’envoi.' });
     res.json({ success: true });

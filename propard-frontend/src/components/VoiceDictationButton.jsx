@@ -19,7 +19,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState('');
-  const [useServerFallback, setUseServerFallback] = useState(false);
   const recognitionRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -48,9 +47,8 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
   }, []);
 
   const startFallback = async () => {
-    if (disabled || transcribing || recording) return;
+    if (disabled || transcribing || (recorderRef.current?.state && recorderRef.current.state !== 'inactive')) return;
     setError('');
-    setUseServerFallback(true);
     cancelledRef.current = false;
     baseTextRef.current = value || '';
     chunksRef.current = [];
@@ -85,7 +83,7 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
         setRecording(false);
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setTranscribing(true);
-        setError('Transcription en cours…');
+        setError('Transcription via Propard AI en cours…');
         try {
           const transcript = normalizeTranscript(await transcribeAudio(blob, token));
           if (!cancelledRef.current) {
@@ -102,6 +100,7 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
       };
       recorder.start(250);
       setRecording(true);
+      setError('Mode de secours actif : l’audio sera transmis à Groq pour transcription.');
       timerRef.current = window.setTimeout(() => {
         if (recorder.state !== 'inactive') recorder.stop();
       }, 90000);
@@ -121,8 +120,8 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
     cancelledRef.current = false;
 
     if (!Recognition) {
-      setUseServerFallback(true);
-      setError('La dictée native est indisponible. Tu peux autoriser la transcription via Groq.');
+      setError('Reconnaissance native indisponible. Passage automatique à Propard AI via Groq…');
+      void startFallback();
       return;
     }
 
@@ -145,7 +144,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
 
     recognition.onstart = () => {
       window.clearTimeout(recognitionStartTimeoutRef.current);
-      setUseServerFallback(false);
       setRecording(true);
     };
     recognition.onresult = event => {
@@ -168,7 +166,11 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
           : event.error === 'no-speech'
             ? 'Aucune voix détectée. Tu peux réessayer avec l’enregistrement de secours.'
             : 'La reconnaissance du navigateur a échoué. Tu peux utiliser l’enregistrement de secours.');
-        setUseServerFallback(true);
+        if (event.error !== 'not-allowed') {
+          setError('La reconnaissance native a échoué. Passage automatique à Propard AI via Groq…');
+          void startFallback();
+          return;
+        }
       }
       setRecording(false);
     };
@@ -187,8 +189,8 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
       recognition.start();
     } catch {
       recognitionRef.current = null;
-      setUseServerFallback(true);
-      setError('La reconnaissance du navigateur ne démarre pas. Essaie l’enregistrement de secours.');
+      setError('La reconnaissance native ne démarre pas. Passage automatique à Propard AI via Groq…');
+      void startFallback();
     }
   };
 
@@ -239,14 +241,14 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
           <button type="button" onClick={stop} aria-label="Arrêter la dictée" title="Arrêter et transcrire" style={{ ...buttonStyle, border: 0, background: 'var(--danger)', color: '#fff', fontSize: 14 }}>■</button>
         </>
       ) : (
-        <button type="button" onClick={start} disabled={disabled || transcribing} aria-label="Dicter un message" title="Dicter un message" style={buttonStyle}>
+        <button type="button" onClick={start} disabled={disabled || transcribing} aria-label="Dicter un message" title="Dicter un message. Propard AI peut être utilisé si la reconnaissance native est indisponible." style={buttonStyle}>
           {transcribing ? '…' : <MicrophoneIcon />}
         </button>
       )}
       {transcribing && <span role="status" style={{ position: 'absolute', bottom: 'calc(100% + 8px)', right: 0, zIndex: 5, width: 250, maxWidth: '70vw', padding: 9, borderRadius: 8, background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 11 }}>Transcription audio en cours…</span>}
       {error && <span role="status" style={{ position: 'absolute', bottom: 'calc(100% + 8px)', right: 0, zIndex: 5, width: 270, maxWidth: '75vw', padding: 9, borderRadius: 8, background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--danger)', fontSize: 11 }}>
         {error}
-        {useServerFallback && !recording && !transcribing && <button type="button" onClick={startFallback} disabled={disabled} style={{ display: 'block', marginTop: 7, border: '1px solid var(--border)', borderRadius: 6, padding: '5px 7px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', cursor: 'pointer' }} >Autoriser l’enregistrement et la transcription via Groq</button>}
+
       </span>}
     </div>
   );

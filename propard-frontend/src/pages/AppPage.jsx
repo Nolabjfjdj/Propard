@@ -34,6 +34,7 @@ export default function AppPage({
   const { theme, toggleTheme } = useTheme();
 
   const [selectedFriend, setSelectedFriend] = useState(null);
+  const [friendKeyChangeWarning, setFriendKeyChangeWarning] = useState(null);
 
   const [selectedGroup, setSelectedGroup] = useState(null);
 
@@ -75,6 +76,8 @@ export default function AppPage({
   const [incomingGroupCall, setIncomingGroupCall] = useState(null);
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const [confirmAction, setConfirmAction] = useState(null);
 
@@ -162,6 +165,89 @@ export default function AppPage({
       socket.disconnect();
     };
   }, [token]);
+
+  useEffect(() => {
+    const handleFriendKeyChanged = async ({ userId } = {}) => {
+      if (typeof userId !== 'string' || !userId) return;
+      setFriendListRefreshKey(value => value + 1);
+      if (selectedFriend?._id?.toString() !== userId || !token) return;
+
+      try {
+        const response = await api.get(`/api/auth/user/${encodeURIComponent(userId)}`, {
+          headers: { Authorization: `Bearer ${token}`, 'Cache-Control': 'no-cache' }
+        });
+        setSelectedFriend(previous => previous
+          ? { ...previous, ...response.data, nickname: response.data.friendNickname || previous.nickname }
+          : previous);
+      } catch (error) {
+        console.error('Impossible de recharger la clé publique de cet ami:', error);
+        setFriendKeyChangeWarning({
+          friendId: userId,
+          friendName: selectedFriend.nickname || selectedFriend.displayName || selectedFriend.username || 'cet ami',
+          previousFingerprint: null,
+          currentFingerprint: null
+        });
+      }
+    };
+
+    socket.on('friendKeyChanged', handleFriendKeyChanged);
+    return () => socket.off('friendKeyChanged', handleFriendKeyChanged);
+  }, [selectedFriend?._id, selectedFriend?.nickname, selectedFriend?.displayName, selectedFriend?.username, token]);
+
+  useEffect(() => {
+    if (!user?.id || !selectedFriend?._id || !selectedFriend?.publicKey) return undefined;
+    let cancelled = false;
+
+    const rememberOrCompareFriendKey = async () => {
+      try {
+        const publicKey = typeof selectedFriend.publicKey === 'string'
+          ? JSON.parse(selectedFriend.publicKey)
+          : selectedFriend.publicKey;
+        if (!publicKey || publicKey.kty !== 'EC' || publicKey.crv !== 'P-256' || !publicKey.x || !publicKey.y) return;
+
+        const canonicalKey = JSON.stringify({
+          kty: publicKey.kty,
+          crv: publicKey.crv,
+          x: publicKey.x,
+          y: publicKey.y
+        });
+        const digest = await window.crypto.subtle.digest(
+          'SHA-256',
+          new TextEncoder().encode(canonicalKey)
+        );
+        const fingerprint = Array.from(new Uint8Array(digest))
+          .map(value => value.toString(16).padStart(2, '0'))
+          .join('')
+          .toUpperCase();
+        if (cancelled) return;
+
+        const storageKey = `propard_e2ee_trust_${user.id}_${selectedFriend._id}`;
+        const trustedFingerprint = localStorage.getItem(storageKey);
+        if (!trustedFingerprint) {
+          localStorage.setItem(storageKey, fingerprint);
+          setFriendKeyChangeWarning(null);
+          return;
+        }
+
+        if (trustedFingerprint !== fingerprint) {
+          setFriendKeyChangeWarning({
+            friendId: selectedFriend._id.toString(),
+            friendName: selectedFriend.nickname || selectedFriend.displayName || selectedFriend.username || 'cet ami',
+            previousFingerprint: trustedFingerprint,
+            currentFingerprint: fingerprint,
+            storageKey
+          });
+        } else {
+          setFriendKeyChangeWarning(current => current?.friendId === selectedFriend._id.toString() ? null : current);
+        }
+      } catch (error) {
+        console.error('Vérification de l’empreinte E2EE impossible:', error);
+      }
+    };
+
+    rememberOrCompareFriendKey();
+    return () => { cancelled = true; };
+  }, [user?.id, selectedFriend?._id, selectedFriend?.publicKey, selectedFriend?.nickname, selectedFriend?.displayName, selectedFriend?.username]);
 
   useEffect(() => {
     setSelectedProfile(initialProfileUserId || null);
@@ -1398,7 +1484,7 @@ export default function AppPage({
 
         <button
           style={styles.logoutBtn}
-          onClick={logout}
+          onClick={() => setShowLogoutConfirm(true)}
         >
           Déconnexion
         </button>
@@ -1481,6 +1567,35 @@ export default function AppPage({
             </div>
           )}
 
+        {friendKeyChangeWarning && selectedFriend?._id?.toString() === friendKeyChangeWarning.friendId && (
+          <div style={styles.pendingBanner}>
+            <p style={styles.pendingBannerText}>
+              La clé de sécurité de {friendKeyChangeWarning.friendName} a changé. Vérifie la nouvelle empreinte avec cette personne via un canal de confiance avant d’envoyer des messages sensibles.
+            </p>
+            {friendKeyChangeWarning.previousFingerprint && (
+              <p style={styles.pendingBannerText}>
+                Ancienne empreinte : {friendKeyChangeWarning.previousFingerprint.match(/.{1,4}/g).join(' ')}
+              </p>
+            )}
+            {friendKeyChangeWarning.currentFingerprint && (
+              <p style={styles.pendingBannerText}>
+                Nouvelle empreinte : {friendKeyChangeWarning.currentFingerprint.match(/.{1,4}/g).join(' ')}
+              </p>
+            )}
+            {friendKeyChangeWarning.currentFingerprint && (
+              <button
+                style={styles.pendingBannerBtn}
+                onClick={() => {
+                  localStorage.setItem(friendKeyChangeWarning.storageKey, friendKeyChangeWarning.currentFingerprint);
+                  setFriendKeyChangeWarning(null);
+                }}
+              >
+                J’ai vérifié cette nouvelle empreinte
+              </button>
+            )}
+          </div>
+        )}
+
         {selectedProfile ? (
           <ProfilePage
             userId={selectedProfile}
@@ -1509,6 +1624,7 @@ export default function AppPage({
             group={selectedGroup}
             token={token}
             userId={user?.id}
+            hideIp={hideIp}
             onBack={handleBack}
             onDeleted={handleGroupDeleted}
             onGrabStart={payload =>
@@ -1527,6 +1643,7 @@ export default function AppPage({
             token={token}
             userId={user?.id}
             hideFriendIps={hideFriendIps}
+            hideIp={hideIp}
             isMobile={isMobile}
             onGrabStart={payload =>
               handleGrabStart(
@@ -1631,6 +1748,7 @@ export default function AppPage({
           group={incomingGroupCall.group}
           userId={user?.id}
           token={token}
+          hideIp={hideIp}
           incomingCall
           callId={incomingGroupCall.callId}
           videoCall={incomingGroupCall.videoCall}
@@ -1671,6 +1789,37 @@ export default function AppPage({
           }}
         >
           {grabVisual.content}
+        </div>
+      )}
+
+      {showLogoutConfirm && (
+        <div
+          style={styles.modalOverlay}
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div
+            style={styles.modal}
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 style={styles.modalTitle}>Confirmer la déconnexion</h2>
+            <p style={styles.modalText}>
+              Es-tu sûr de vouloir te déconnecter de Propard ?
+            </p>
+            <button
+              type="button"
+              style={styles.modalBtnCancel}
+              onClick={() => setShowLogoutConfirm(false)}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              style={styles.modalBtnDanger}
+              onClick={logout}
+            >
+              Se déconnecter
+            </button>
+          </div>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import api from './api';
+import { ensureAIExternalProcessingConsent } from './aiExternalConsent';
 
 export async function transcribeAudio(blob, token) {
   if (!(blob instanceof Blob) || blob.size < 1) {
@@ -23,6 +24,9 @@ export async function transcribeAudio(blob, token) {
   if (!allowedTypes.includes(mimeType)) {
     throw new Error('Le format audio de cet appareil n’est pas pris en charge.');
   }
+
+  const consentGranted = await ensureAIExternalProcessingConsent(token);
+  if (!consentGranted) throw new Error('Transcription annulée : aucun audio n’a été transmis à Groq.');
 
   const response = await api.post('/api/ai/transcribe', blob, {
     headers: {

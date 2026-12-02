@@ -4,6 +4,7 @@ import { decryptVaultData, encryptVaultData } from '../utils/vaultCrypto';
 
 export default function PersonalVault({ token }) {
   const [vaultExists, setVaultExists] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [passphrase, setPassphrase] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [notes, setNotes] = useState([]);
@@ -19,7 +20,10 @@ export default function PersonalVault({ token }) {
     let cancelled = false;
     api.get('/api/vault', { headers })
       .then(response => {
-        if (!cancelled) setVaultExists(Boolean(response.data?.vault));
+        if (!cancelled) {
+          setVaultExists(Boolean(response.data?.vault));
+          setRevision(Number.isSafeInteger(response.data?.vault?.revision) ? response.data.vault.revision : 0);
+        }
       })
       .catch(err => {
         if (!cancelled) setError(err.response?.data?.error || 'Impossible de vérifier le coffre-fort.');
@@ -40,10 +44,13 @@ export default function PersonalVault({ token }) {
     try {
       const response = await api.get('/api/vault', { headers });
       const vault = response.data?.vault;
+      const currentRevision = Number.isSafeInteger(vault?.revision) ? vault.revision : 0;
+      setRevision(currentRevision);
       if (!vault) {
         const initialData = { notes: [] };
         const encrypted = await encryptVaultData(initialData, passphrase);
-        await api.put('/api/vault', encrypted, { headers });
+        const saved = await api.put('/api/vault', { ...encrypted, revision: currentRevision }, { headers });
+        setRevision(saved.data?.revision || currentRevision + 1);
         setVaultExists(true);
         setNotes([]);
         setUnlocked(true);
@@ -76,7 +83,8 @@ export default function PersonalVault({ token }) {
     setNotice('');
     try {
       const encrypted = await encryptVaultData({ notes: nextNotes }, passphrase);
-      await api.put('/api/vault', encrypted, { headers });
+      const saved = await api.put('/api/vault', { ...encrypted, revision }, { headers });
+      setRevision(saved.data?.revision || revision + 1);
       setNotes(nextNotes);
       setNotice('Coffre-fort enregistré. Seules les données chiffrées ont été envoyées.');
     } catch (err) {
@@ -127,6 +135,7 @@ export default function PersonalVault({ token }) {
     try {
       await api.delete('/api/vault', { headers });
       setVaultExists(false);
+      setRevision(0);
       setUnlocked(false);
       setPassphrase('');
       setNotes([]);

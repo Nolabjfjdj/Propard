@@ -34,6 +34,7 @@ export default function PropardAIPage({ initialConversationId = null }) {
   const [activeId, setActiveId] = useState(initialConversationId);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
+  const [copiedMessage, setCopiedMessage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -230,6 +231,18 @@ export default function PropardAIPage({ initialConversationId = null }) {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, sending]);
+
+  const copyMessage = async (content, index) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessage(index);
+      window.setTimeout(() => {
+        setCopiedMessage(current => current === index ? null : current);
+      }, 1600);
+    } catch {
+      setError('Impossible de copier ce message sur cet appareil.');
+    }
+  };
 
   const createConversation = async () => {
     try {
@@ -492,7 +505,30 @@ export default function PropardAIPage({ initialConversationId = null }) {
               <div style={{ color: 'var(--text-secondary)', fontSize: 15 }}>Comment puis-je t’aider aujourd’hui ?</div>
               <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 10 }}>Tes conversations sont privées et enregistrées sur ton compte.</div>
             </div>}
-            {messages.map((message, index) => <div key={`${message.createdAt || index}-${index}`} style={{ ...styles.bubble, ...(message.role === 'user' ? styles.userBubble : styles.assistantBubble) }}>{message.role === 'assistant' ? <MarkdownRenderer content={message.content} /> : message.content}</div>)}
+            {messages.map((message, index) => (
+              <div key={`${message.createdAt || index}-${index}`} style={{ display: 'flex', flexDirection: 'column', alignItems: message.role === 'user' ? 'flex-end' : 'stretch', gap: 5 }}>
+                <div style={{ ...styles.bubble, ...(message.role === 'user' ? styles.userBubble : styles.assistantBubble) }}>
+                  {message.role === 'assistant' ? <MarkdownRenderer content={message.content} /> : message.content}
+                </div>
+                <button
+                  type="button"
+                  title={copiedMessage === index ? 'Copié' : 'Copier le message'}
+                  aria-label={copiedMessage === index ? 'Message copié' : 'Copier le message'}
+                  onClick={() => copyMessage(message.content || '', index)}
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '4px 7px', border: '1px solid var(--border)', borderRadius: 7, background: 'transparent', color: copiedMessage === index ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', fontSize: 11 }}
+                >
+                  {copiedMessage === index ? (
+                    <span aria-hidden="true">✓</span>
+                  ) : (
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="8" y="8" width="12" height="12" rx="2" />
+                      <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+                    </svg>
+                  )}
+                  {copiedMessage === index ? 'Copié' : 'Copier'}
+                </button>
+              </div>
+            ))}
             {pendingAction && <div style={{ ...styles.bubble, ...styles.assistantBubble, border: '1px solid var(--accent)' }}>
               <strong>Confirmer l’envoi</strong>
               <div style={{ color: 'var(--text-secondary)', fontSize: 13, marginTop: 6 }}>Destinataire : {pendingAction.type === 'private_message' ? pendingAction.recipientName : pendingAction.groupName}</div>

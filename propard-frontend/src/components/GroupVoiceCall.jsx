@@ -49,7 +49,8 @@ export default function GroupVoiceCall({
   friendNicknames = new Map(),
   incomingCall = false,
   callId: initialCallId = null,
-  videoCall = false
+  videoCall = false,
+  hideIp = false
 }) {
   const myId = normalizeId(userId);
   const groupId = normalizeId(group?._id);
@@ -336,7 +337,17 @@ export default function GroupVoiceCall({
     if (existing) return existing;
 
     const config = await getIceConfig();
-    const peer = new RTCPeerConnection(config);
+    const hasTurnServer = config.some(server => {
+      const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+      return urls.some(url => typeof url === 'string' && (url.startsWith('turn:') || url.startsWith('turns:')));
+    });
+    if (hideIp && !hasTurnServer) {
+      throw new Error('Le masquage de ton IP nécessite un serveur TURN disponible.');
+    }
+    const peer = new RTCPeerConnection({
+      iceServers: config,
+      iceTransportPolicy: hideIp ? 'relay' : 'all'
+    });
     if (!videoCall && typeof peer.addTransceiver === 'function') {
       peer.addTransceiver('video', { direction: 'sendrecv' });
     }
