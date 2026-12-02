@@ -166,7 +166,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
           : event.error === 'no-speech'
             ? 'Aucune voix détectée. Tu peux réessayer avec l’enregistrement de secours.'
             : 'La reconnaissance du navigateur a échoué. Tu peux utiliser l’enregistrement de secours.');
-        setUseServerFallback(true);
         if (event.error !== 'not-allowed') {
           setError('La reconnaissance native a échoué. Passage automatique à Propard AI via Groq…');
           void startFallback();
@@ -190,7 +189,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
       recognition.start();
     } catch {
       recognitionRef.current = null;
-      setUseServerFallback(true);
       setError('La reconnaissance native ne démarre pas. Passage automatique à Propard AI via Groq…');
       void startFallback();
     }
