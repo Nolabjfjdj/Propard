@@ -240,7 +240,7 @@ async function recordIssuedSession(userId, token, req, eventType = 'password_log
       if (typeof disconnect === 'function') disconnect(userId, oldest.jti);
     }
   }
-  user.revokedSessions = user.revokedSessions.slice(-100);
+  user.revokedSessions = (user.revokedSessions || []).filter(session => session.expiresAt > now);
   user.securityEvents = [...(user.securityEvents || []), {
     eventType,
     createdAt: now,
