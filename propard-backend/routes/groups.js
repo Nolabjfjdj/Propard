@@ -1975,6 +1975,9 @@ router.patch('/:groupId/messages/:messageId/pin', createRateLimiter({
     if (!message || message.deleted) {
       return res.status(404).json({ error: 'Message introuvable.' });
     }
+    if (pinned && message.expiresAt && message.expiresAt <= new Date()) {
+      return res.status(409).json({ error: 'Impossible d’épingler un message déjà expiré.' });
+    }
 
     message.pinned = pinned;
     message.pinnedAt = pinned ? new Date() : null;

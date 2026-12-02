@@ -19,7 +19,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState('');
-  const [useServerFallback, setUseServerFallback] = useState(false);
   const recognitionRef = useRef(null);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
@@ -50,7 +49,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
   const startFallback = async () => {
     if (disabled || transcribing || (recorderRef.current?.state && recorderRef.current.state !== 'inactive')) return;
     setError('');
-    setUseServerFallback(true);
     cancelledRef.current = false;
     baseTextRef.current = value || '';
     chunksRef.current = [];
@@ -122,7 +120,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
     cancelledRef.current = false;
 
     if (!Recognition) {
-      setUseServerFallback(true);
       setError('Reconnaissance native indisponible. Passage automatique à Propard AI via Groq…');
       void startFallback();
       return;
@@ -147,7 +144,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
 
     recognition.onstart = () => {
       window.clearTimeout(recognitionStartTimeoutRef.current);
-      setUseServerFallback(false);
       setRecording(true);
     };
     recognition.onresult = event => {
@@ -170,7 +166,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
           : event.error === 'no-speech'
             ? 'Aucune voix détectée. Tu peux réessayer avec l’enregistrement de secours.'
             : 'La reconnaissance du navigateur a échoué. Tu peux utiliser l’enregistrement de secours.');
-        setUseServerFallback(true);
         if (event.error !== 'not-allowed') {
           setError('La reconnaissance native a échoué. Passage automatique à Propard AI via Groq…');
           void startFallback();
@@ -194,7 +189,6 @@ export default function VoiceDictationButton({ value, onChange, disabled = false
       recognition.start();
     } catch {
       recognitionRef.current = null;
-      setUseServerFallback(true);
       setError('La reconnaissance native ne démarre pas. Passage automatique à Propard AI via Groq…');
       void startFallback();
     }

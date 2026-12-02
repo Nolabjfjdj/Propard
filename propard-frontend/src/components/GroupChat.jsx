@@ -44,6 +44,7 @@ export default function GroupChat({
   group: initialGroup,
   token,
   userId,
+  hideIp = false,
   onDeleted,
   onGrabStart,
   grabbedMessageId
@@ -3400,6 +3401,7 @@ export default function GroupChat({
           incomingCall={groupCall.incoming}
           callId={groupCall.callId}
           videoCall={groupCall.video}
+          hideIp={hideIp}
           onClose={() => setGroupCall(null)}
         />
       )}

@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const { recordIssuedSession: recordSession } = require('../services/sessionRecord');
 const SupportRequest = require('../models/SupportRequest');
 const { sendStaffHelpNotification, sendPushNotification } = require('../services/push');
 const Message = require('../models/Message');
@@ -218,35 +219,7 @@ function signToken(user) {
 }
 
 async function recordIssuedSession(userId, token, req, eventType = 'password_login') {
-  const decoded = jwt.decode(token);
-  if (!decoded?.jti || !decoded?.exp) return;
-  const user = await User.findById(userId).select('+activeSessions +revokedSessions +securityEvents');
-  if (!user) throw new Error('Utilisateur introuvable lors de la création de session.');
-  const now = new Date();
-  const hadExistingSession = (user.activeSessions || []).some(session => session.expiresAt > now);
-  user.activeSessions = (user.activeSessions || []).filter(session => session.expiresAt > now);
-  user.revokedSessions = (user.revokedSessions || []).filter(session => session.expiresAt > now);
-  user.activeSessions.push({
-    jti: decoded.jti,
-    createdAt: now,
-    expiresAt: new Date(decoded.exp * 1000),
-    userAgent: String(req.get('user-agent') || '').slice(0, 300) || null
-  });
-  while (user.activeSessions.length > 10) {
-    const oldest = user.activeSessions.shift();
-    if (oldest.expiresAt > now) {
-      user.revokedSessions.push({ jti: oldest.jti, expiresAt: oldest.expiresAt });
-      const disconnect = req.app.get('disconnectUserSessionSockets');
-      if (typeof disconnect === 'function') disconnect(userId, oldest.jti);
-    }
-  }
-  user.revokedSessions = user.revokedSessions.slice(-100);
-  user.securityEvents = [...(user.securityEvents || []), {
-    eventType,
-    createdAt: now,
-    userAgent: String(req.get('user-agent') || '').slice(0, 300) || null
-  }].slice(-50);
-  await user.save();
+  const { hadExistingSession } = await recordSession(userId, token, req, eventType);
   if (hadExistingSession && eventType !== 'registration') {
     void sendPushNotification(userId, {
       title: 'Alerte de sécurité Propard',

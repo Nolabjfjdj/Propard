@@ -4,6 +4,7 @@ const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const AIConversation = require('../models/AIConversation');
+const AIUsageCounter = require('../models/AIUsageCounter');
 const User = require('../models/User');
 const Group = require('../models/Group');
 const { createGroqCompletion, getGroqConfiguration, transcribeGroqAudio } = require('../services/groq');
@@ -15,6 +16,79 @@ const cleanToolText = (value, maxLength = 64) => typeof value === 'string'
   : null;
 
 router.use(authMiddleware);
+
+router.get('/consent', async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('aiExternalProcessingConsentAt');
+    if (!user) return res.status(404).json({ error: 'Compte introuvable.' });
+    return res.json({ consentAt: user.aiExternalProcessingConsentAt || null });
+  } catch (error) {
+    console.error('AI processing consent read failed:', error);
+    return res.status(500).json({ error: 'Impossible de vérifier le consentement.' });
+  }
+});
+
+router.post('/consent', async (req, res) => {
+  try {
+    if (req.body?.confirmed !== true) {
+      return res.status(400).json({ error: 'Confirmation explicite requise.' });
+    }
+    const consentAt = new Date();
+    const result = await User.updateOne(
+      { _id: req.user.id },
+      { $set: { aiExternalProcessingConsentAt: consentAt } }
+    );
+    if (!result.matchedCount) return res.status(404).json({ error: 'Compte introuvable.' });
+    return res.json({ success: true, consentAt });
+  } catch (error) {
+    console.error('AI processing consent save failed:', error);
+    return res.status(500).json({ error: 'Impossible d’enregistrer le consentement.' });
+  }
+});
+
+async function requireAIExternalConsent(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id).select('aiExternalProcessingConsentAt');
+    if (!user) return res.status(404).json({ error: 'Compte introuvable.' });
+    if (!user.aiExternalProcessingConsentAt) {
+      return res.status(428).json({
+        error: 'Avant ce traitement, confirme que le texte ou l’audio sera transmis à Groq.',
+        consentRequired: true
+      });
+    }
+    return next();
+  } catch (error) {
+    console.error('AI processing consent check failed:', error);
+    return res.status(500).json({ error: 'Impossible de vérifier le consentement.' });
+  }
+}
+
+const getDailyTranscriptionLimit = () => {
+  const configured = Number.parseInt(process.env.AI_TRANSCRIPTION_DAILY_LIMIT || '1000', 10);
+  return Number.isSafeInteger(configured) && configured > 0 ? configured : 1000;
+};
+
+async function reserveDailyTranscription() {
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const counterId = `ai-transcription:${day}`;
+  const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+
+  await AIUsageCounter.updateOne(
+    { _id: counterId },
+    { $setOnInsert: { count: 0, expiresAt: tomorrow, updatedAt: now } },
+    { upsert: true }
+  );
+
+  const updated = await AIUsageCounter.findOneAndUpdate(
+    { _id: counterId, count: { $lt: getDailyTranscriptionLimit() } },
+    { $inc: { count: 1 }, $set: { updatedAt: now } },
+    { new: true }
+  );
+  return Boolean(updated);
+}
+
 
 const messageLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000,
@@ -136,6 +210,7 @@ const supportedTranslationLanguages = new Set([
 
 router.post(
   '/transcribe',
+  requireAIExternalConsent,
   transcriptionLimiter,
   express.raw({ type: 'audio/*', limit: '12mb' }),
   async (req, res) => {
@@ -162,6 +237,16 @@ router.post(
         'audio/m4a': 'm4a',
         'audio/mpga': 'mpga'
       })[mimeType];
+      let transcriptionReserved = false;
+      try {
+        transcriptionReserved = await reserveDailyTranscription();
+      } catch (counterError) {
+        console.error('Propard AI daily transcription counter failed:', counterError);
+        return res.status(503).json({ error: 'La transcription est temporairement indisponible.' });
+      }
+      if (!transcriptionReserved) {
+        return res.status(429).json({ error: 'Le quota quotidien global de transcription est atteint. Réessaie demain.' });
+      }
       const text = await transcribeGroqAudio({
         audio: req.body,
         mimeType,
@@ -180,7 +265,7 @@ router.post(
   }
 );
 
-router.post('/translate', translationLimiter, async (req, res) => {
+router.post('/translate', requireAIExternalConsent, translationLimiter, async (req, res) => {
   try {
     const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const sourceLanguage = typeof req.body?.sourceLanguage === 'string' ? req.body.sourceLanguage : 'auto';

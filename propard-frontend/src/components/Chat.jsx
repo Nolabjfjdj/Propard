@@ -28,6 +28,7 @@ export default function Chat({
   token,
   userId,
   hideFriendIps,
+  hideIp = false,
   onGrabStart,
   grabbedMessageId
 }) {
@@ -2030,6 +2031,7 @@ export default function Chat({
             setInCall(null)
           }
           videoCall={inCall.video}
+          hideIp={hideIp}
           incomingOffer={null}
         />
       )}
