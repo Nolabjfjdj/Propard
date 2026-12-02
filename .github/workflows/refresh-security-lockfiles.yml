@@ -38,7 +38,7 @@ jobs:
         working-directory: propard-backend
 
       - name: Regenerate frontend lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: npm audit fix --package-lock-only --ignore-scripts --no-fund
         working-directory: propard-frontend
 
       - name: Commit updated lockfiles
@@ -51,4 +51,4 @@ jobs:
             exit 0
           fi
           git commit -m "security: refresh Socket.IO dependency lockfiles"
-          git push origin main
+          git push origin "${GITHUB_REF_NAME}"
