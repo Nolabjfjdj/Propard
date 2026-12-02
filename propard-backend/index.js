@@ -394,7 +394,7 @@ async function deliverScheduledMessages() {
           const blocked = (senderAccount?.blockedUsers || []).some(id => id.toString() === scheduled.recipient.toString()) ||
             (recipientAccount?.blockedUsers || []).some(id => id.toString() === scheduled.sender.toString());
           if (!senderAccount || senderAccount.pendingDeletionAt || !recipientAccount || recipientAccount.pendingDeletionAt || !stillFriends || !recipientStillFriends || blocked) {
-            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null } });
+            await ScheduledMessage.updateOne({ _id: scheduled._id }, { $set: { status: 'failed', content: '', claimedAt: null, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } });
             continue;
           }
           let message = await Message.findOne({ scheduledMessageId: scheduled._id });
@@ -474,7 +474,7 @@ async function deliverScheduledMessages() {
         }
         await ScheduledMessage.updateOne(
           { _id: scheduled._id, status: 'processing' },
-          { $set: { status: 'sent', deliveredMessageId: scheduled.recipient ? (await Message.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id : (await GroupMessage.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id, claimedAt: null, content: '' } }
+          { $set: { status: 'sent', deliveredMessageId: scheduled.recipient ? (await Message.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id : (await GroupMessage.findOne({ scheduledMessageId: scheduled._id }).select('_id'))?._id, claimedAt: null, content: '', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } }
         );
       } catch (error) {
         await ScheduledMessage.updateOne(
@@ -484,7 +484,7 @@ async function deliverScheduledMessages() {
               status: scheduled.attempts >= 9 ? 'failed' : 'pending',
               claimedAt: null,
               nextAttemptAt: new Date(Date.now() + 5 * 60 * 1000),
-              ...(scheduled.attempts >= 9 ? { content: '' } : {})
+              ...(scheduled.attempts >= 9 ? { content: '', expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } : {})
             },
             $inc: { attempts: 1 }
           }
