@@ -13,10 +13,12 @@ const scheduledMessageSchema = new mongoose.Schema({
   claimedAt: { type: Date, default: null },
   nextAttemptAt: { type: Date, default: Date.now },
   deliveredMessageId: { type: mongoose.Schema.Types.ObjectId, default: null },
-  createdAt: { type: Date, default: Date.now }
+  createdAt: { type: Date, default: Date.now },
+  expiresAt: { type: Date, default: null }
 });
 
 scheduledMessageSchema.index({ dueAt: 1, status: 1, nextAttemptAt: 1 });
 scheduledMessageSchema.index({ sender: 1, status: 1, dueAt: 1 });
+scheduledMessageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = registerModel('ScheduledMessage', scheduledMessageSchema);
