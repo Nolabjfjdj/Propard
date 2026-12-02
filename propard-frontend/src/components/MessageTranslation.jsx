@@ -158,7 +158,7 @@ export default function MessageTranslation({ text }) {
 
       setTranslatedText(result);
       setStatus('Traduit localement sur cet appareil. Le message original reste inchangé.');
-    } catch (error) {
+    } catch {
       setStatus('La traduction locale a échoué. Utilisation automatique de Propard AI via Groq…');
       await translateWithAI(true);
     } finally {
@@ -184,7 +184,7 @@ export default function MessageTranslation({ text }) {
         setStatus('Traduction annulée. Le texte n’a pas été transmis à Groq.');
         return;
       }
-            const response = await api.post('/api/ai/translate', {
+      const response = await api.post('/api/ai/translate', {
         text,
         sourceLanguage,
         targetLanguage
