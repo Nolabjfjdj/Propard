@@ -499,6 +499,10 @@ export default function PrivacyPage() {
             <li>
               <strong>Groq</strong> pour le traitement des demandes adressées à Propard AI
               et la génération des réponses ;
+          <p style={styles.text}>
+            La traduction de messages via Propard AI et la transcription audio de secours transmettent le texte ou l’enregistrement audio à Groq pour traitement. Avant le premier envoi de ce type, Propard demande une confirmation explicite et enregistre ce choix sur le compte. Ces données sont temporairement traitées hors du chiffrement de bout en bout par le prestataire. L’utilisateur peut refuser ; dans ce cas, le contenu n’est pas envoyé à Groq. Le consentement peut être retiré depuis les paramètres de confidentialité du compte.
+          </p>
+
             </li>
             <li>
               <strong>Apple</strong> pour l'acheminement des notifications natives iOS
