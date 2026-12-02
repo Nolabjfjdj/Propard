@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import api from '../utils/api';
+import { ensureAIExternalProcessingConsent } from '../utils/aiExternalConsent';
 import { useAuth } from '../context/AuthContext';
 
 const languages = [
@@ -178,7 +179,12 @@ export default function MessageTranslation({ text }) {
     setStatus('Traduction via Propard AI…');
     setTranslatedText('');
     try {
-      const response = await api.post('/api/ai/translate', {
+      const consentGranted = await ensureAIExternalProcessingConsent(token);
+      if (!consentGranted) {
+        setStatus('Traduction annulée. Le texte n’a pas été transmis à Groq.');
+        return;
+      }
+            const response = await api.post('/api/ai/translate', {
         text,
         sourceLanguage,
         targetLanguage
