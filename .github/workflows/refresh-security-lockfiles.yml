@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - security/fix-audit-dec-2026
     paths:
       - .github/workflows/refresh-security-lockfiles.yml
       - propard-backend/package.json
@@ -24,16 +25,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Regenerate backend lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: npm audit fix --package-lock-only --ignore-scripts --no-fund
         working-directory: propard-backend
 
       - name: Regenerate frontend lockfile
