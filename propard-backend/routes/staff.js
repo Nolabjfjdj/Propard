@@ -846,7 +846,10 @@ router.delete('/users/:userId/purge', requireStaffRole('admin'), async (req, res
       ]
     });
     await SupportRequest.deleteMany({ $or: [{ userId }, { username: originalUsername }] });
-    await StaffAuditLog.deleteMany({ targetUser: userId });
+    await StaffAuditLog.updateMany(
+      { targetUser: userId },
+      { $set: { targetUsername: '[supprimé]' } }
+    );
     await StaffAuditLog.updateMany({ actor: userId }, { $set: { actorUsername: 'utilisateur_supprimé' + userIdString.slice(-5) } });
     await User.deleteOne({ _id: userId });
 
