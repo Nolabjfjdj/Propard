@@ -20,6 +20,8 @@ const {
 }=require('./utils/inputValidation');
 require('dotenv').config();
 
+const SESSION_ENFORCEMENT_START = Math.floor(Date.UTC(2026, 11, 3, 0, 0, 0) / 1000);
+
 if (Buffer.byteLength(process.env.JWT_SECRET || '', 'utf8') < 32) {
   console.error('JWT_SECRET doit contenir au moins 32 octets.');
   process.exit(1);
@@ -634,13 +636,15 @@ io.use(async(socket,next)=>{
       : 0;
 
     const authenticatedUser=await User.findById(decoded.id)
-      .select('_id sessionVersion bannedAt +revokedSessions');
+      .select('_id sessionVersion bannedAt +revokedSessions +activeSessions');
 
     if(
       !authenticatedUser ||
       authenticatedUser.bannedAt ||
       authenticatedUser.sessionVersion!==tokenSessionVersion ||
-      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti))
+      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti)) ||
+      (decoded.jti && Number.isFinite(decoded.iat) && decoded.iat >= SESSION_ENFORCEMENT_START &&
+        !(authenticatedUser.activeSessions || []).some(session => session.jti === decoded.jti && session.expiresAt > new Date()))
     ){
       return next(new Error('Unauthorized'));
     }
@@ -1741,3 +1745,15 @@ databaseReady
     console.error('❌ Impossible de démarrer MongoDB:',error);
     process.exit(1);
   });
+
+
+process.on('unhandledRejection', reason => {
+  console.error('Unhandled promise rejection:', reason);
+});
+
+process.on('uncaughtException', error => {
+  console.error('Uncaught exception:', error);
+  process.exitCode = 1;
+  server.close(() => process.exit(1));
+  setTimeout(() => process.exit(1), 1000).unref?.();
+});
