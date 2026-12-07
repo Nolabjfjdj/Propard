@@ -449,8 +449,13 @@ router.patch('/messages/read/:friendId', messageReadReceiptLimiter, async (req, 
       });
     }
 
-    const currentUser = await User.findById(req.user.id).select('readReceiptsEnabled');
-    const sendReceipt = currentUser?.readReceiptsEnabled !== false;
+    const [currentUser, friendUser] = await Promise.all([
+      User.findById(req.user.id).select('readReceiptsEnabled'),
+      User.findById(req.params.friendId).select('readReceiptsEnabled')
+    ]);
+    const sendReceipt =
+      currentUser?.readReceiptsEnabled !== false &&
+      friendUser?.readReceiptsEnabled !== false;
 
     await Message.updateMany(
       {
@@ -465,6 +470,26 @@ router.patch('/messages/read/:friendId', messageReadReceiptLimiter, async (req, 
         }
       }
     );
+
+    if (sendReceipt) {
+      const readMessages = await Message.find({
+        sender: req.params.friendId,
+        receiver: req.user.id,
+        read: true,
+        readReceiptSent: true
+      }).select('_id');
+
+      const messageIds = readMessages.map(message => message._id.toString());
+      const io = req.app.get('io');
+      const emitToUser = req.app.get('emitToUser');
+
+      if (messageIds.length && io && emitToUser) {
+        emitToUser(io, req.params.friendId, 'messagesRead', {
+          readerId: req.user.id.toString(),
+          messageIds
+        });
+      }
+    }
 
     res.json({
       success: true,
@@ -609,12 +634,15 @@ router.get('/messages/:friendId', createRateLimiter({
       }
     }
 
+    const currentUser = await User.findById(req.user.id).select('readReceiptsEnabled');
+    const canViewReadReceipts = currentUser?.readReceiptsEnabled !== false;
+
     messages = messages.map(message => {
       const item = message.toObject();
       const senderId = item.sender?._id || item.sender;
       if (
         senderId?.toString() === req.user.id.toString() &&
-        item.readReceiptSent === false
+        (!canViewReadReceipts || item.readReceiptSent === false)
       ) {
         item.read = false;
       }
