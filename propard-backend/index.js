@@ -91,10 +91,14 @@ app.use((req,res,next)=>{
       ip:req.ip || null,
       socketIp:req.socket?.remoteAddress || null,
       cfConnectingIp:req.headers['cf-connecting-ip'] || null,
+      xRealIp:req.headers['x-real-ip'] || null,
       xForwardedFor:req.headers['x-forwarded-for'] || null,
+      cfWorker:req.headers['cf-worker'] || null,
+      cdnLoop:req.headers['cdn-loop'] || null,
       cfRay:req.headers['cf-ray'] || null,
       host:req.headers.host || null,
       origin:req.headers.origin || null,
+      referer:req.headers.referer || null,
       userAgent:req.headers['user-agent'] || null
     }));
   });
@@ -704,10 +708,14 @@ io.on('connection',async socket=>{
     socketId:socket.id,
     ip:socket.handshake.address || null,
     cfConnectingIp:socket.handshake.headers['cf-connecting-ip'] || null,
+    xRealIp:socket.handshake.headers['x-real-ip'] || null,
     xForwardedFor:socket.handshake.headers['x-forwarded-for'] || null,
+    cfWorker:socket.handshake.headers['cf-worker'] || null,
+    cdnLoop:socket.handshake.headers['cdn-loop'] || null,
     cfRay:socket.handshake.headers['cf-ray'] || null,
     host:socket.handshake.headers.host || null,
     origin:socket.handshake.headers.origin || null,
+    referer:socket.handshake.headers.referer || null,
     userAgent:socket.handshake.headers['user-agent'] || null
   }));
 
