@@ -1642,6 +1642,7 @@ export default function AppPage({
             friend={selectedFriend}
             token={token}
             userId={user?.id}
+            readReceiptsEnabled={user?.readReceiptsEnabled !== false}
             hideFriendIps={hideFriendIps}
             hideIp={hideIp}
             isMobile={isMobile}
