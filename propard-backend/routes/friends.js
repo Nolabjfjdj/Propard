@@ -453,9 +453,12 @@ router.patch('/messages/read/:friendId', messageReadReceiptLimiter, async (req, 
       User.findById(req.user.id).select('readReceiptsEnabled'),
       User.findById(req.params.friendId).select('readReceiptsEnabled')
     ]);
-    const sendReceipt =
-      currentUser?.readReceiptsEnabled !== false &&
-      friendUser?.readReceiptsEnabled !== false;
+    const sendReceipt = Boolean(
+      currentUser &&
+      friendUser &&
+      currentUser.readReceiptsEnabled !== false &&
+      friendUser.readReceiptsEnabled !== false
+    );
 
     await Message.updateMany(
       {
@@ -634,8 +637,13 @@ router.get('/messages/:friendId', createRateLimiter({
       }
     }
 
-    const currentUser = await User.findById(req.user.id).select('readReceiptsEnabled');
-    const canViewReadReceipts = currentUser?.readReceiptsEnabled !== false;
+    const [currentUser, friendUser] = await Promise.all([
+      User.findById(req.user.id).select('readReceiptsEnabled'),
+      User.findById(friendId).select('readReceiptsEnabled')
+    ]);
+    const canViewReadReceipts =
+      currentUser?.readReceiptsEnabled !== false &&
+      friendUser?.readReceiptsEnabled !== false;
 
     messages = messages.map(message => {
       const item = message.toObject();
