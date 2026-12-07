@@ -30,7 +30,8 @@ export default function Chat({
   hideFriendIps,
   hideIp = false,
   onGrabStart,
-  grabbedMessageId
+  grabbedMessageId,
+  readReceiptsEnabled = true
 }) {
   const [messages, setMessages] = useState([]);
   const reactionNotificationAudioRef = useRef(null);
@@ -544,6 +545,20 @@ export default function Chat({
       );
     };
 
+    const handleMessagesRead = data => {
+      if (
+        data?.readerId?.toString() !== friendId ||
+        !Array.isArray(data.messageIds)
+      ) return;
+
+      const readIds = new Set(data.messageIds.map(id => id.toString()));
+      setMessages(prev => prev.map(message =>
+        readIds.has(message._id?.toString())
+          ? { ...message, read: true, readReceiptSent: true }
+          : message
+      ));
+    };
+
     const handleEdited = async ({ messageId, content }) => {
       if (!messageId || !content) return;
 
@@ -597,6 +612,8 @@ export default function Chat({
       'messageSent',
       handleNewMessage
     );
+
+    socket.on('messagesRead', handleMessagesRead);
 
     const handleReactionsUpdated = data => {
       if (!data?.messageId || !Array.isArray(data.reactions)) return;
@@ -683,6 +700,8 @@ export default function Chat({
         'messageSent',
         handleNewMessage
       );
+
+      socket.off('messagesRead', handleMessagesRead);
 
       socket.off('messagePinUpdated', handleMessagePinUpdated);
 
@@ -1742,6 +1761,17 @@ export default function Chat({
                                   )
                                 : ''}
                             </p>
+                            {isMe && readReceiptsEnabled && msg.read && msg.readReceiptSent !== false && (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  color: 'rgba(255,255,255,0.75)',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                Vu
+                              </span>
+                            )}
                           </div>
                           {msg.messageType !== 'poll' && (
                             <MessageReactions
