@@ -76,6 +76,32 @@ app.use(cors({
   }
 }));
 
+app.use((req,res,next)=>{
+  const startedAt=Date.now();
+  const requestId=req.headers['cf-ray'] || randomUUID();
+
+  res.on('finish',()=>{
+    console.log('[HTTP_REQUEST] '+JSON.stringify({
+      requestId,
+      timestamp:new Date().toISOString(),
+      method:req.method,
+      path:req.path,
+      statusCode:res.statusCode,
+      durationMs:Date.now()-startedAt,
+      ip:req.ip || null,
+      socketIp:req.socket?.remoteAddress || null,
+      cfConnectingIp:req.headers['cf-connecting-ip'] || null,
+      xForwardedFor:req.headers['x-forwarded-for'] || null,
+      cfRay:req.headers['cf-ray'] || null,
+      host:req.headers.host || null,
+      origin:req.headers.origin || null,
+      userAgent:req.headers['user-agent'] || null
+    }));
+  });
+
+  next();
+});
+
 app.use(express.json({limit:'1.5mb'}));
 
 app.use((req,res,next)=>{
@@ -673,7 +699,17 @@ io.on('connection',async socket=>{
     });
   };
 
-  console.log(`🔌 Socket connecté: ${socket.id}`);
+  console.log('[SOCKET_CONNECT] '+JSON.stringify({
+    timestamp:new Date().toISOString(),
+    socketId:socket.id,
+    ip:socket.handshake.address || null,
+    cfConnectingIp:socket.handshake.headers['cf-connecting-ip'] || null,
+    xForwardedFor:socket.handshake.headers['x-forwarded-for'] || null,
+    cfRay:socket.handshake.headers['cf-ray'] || null,
+    host:socket.handshake.headers.host || null,
+    origin:socket.handshake.headers.origin || null,
+    userAgent:socket.handshake.headers['user-agent'] || null
+  }));
 
   const wasOffline=!connectedUsers.has(socket.userId);
 
