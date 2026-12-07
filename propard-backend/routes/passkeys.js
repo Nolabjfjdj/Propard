@@ -197,9 +197,8 @@ router.post('/register/verify', auth, registrationLimiter, async (req, res) => {
           passkeyRegistrationOrigin: null
         }
       },
-      { returnDocument: 'after' },
-      '+passkeys +passkeyRecoveryCodes'
-    );
+      { returnDocument: 'after' }
+    ).select('+passkeys +passkeyRecoveryCodes');
     if (!user) return res.status(400).json({ error: 'Cette demande a déjà été utilisée. Recommence la création de la clé.' });
     const { verifyRegistrationResponse } = await getWebAuthn();
     const verification = await verifyRegistrationResponse({
@@ -374,9 +373,8 @@ router.post('/login/verify', loginLimiter, async (req, res) => {
           passkeyLoginOrigin: null
         }
       },
-      { returnDocument: 'after' },
-      '+passkeys'
-    );
+      { returnDocument: 'after' }
+    ).select('+passkeys');
     if (!claimedUser) return res.status(401).json({ error: 'Cette vérification a déjà été utilisée. Recommence la connexion.' });
     if (user.passkeyLoginRpId !== requestContext.rpId || user.passkeyLoginOrigin !== requestContext.origin) {
       return res.status(401).json({ error: 'La connexion doit être terminée sur le même domaine.' });
@@ -438,9 +436,8 @@ router.post('/login/recovery', loginLimiter, async (req, res) => {
           passkeyRecoveryCodes: hashed
         }
       },
-      { returnDocument: 'after' },
-      '+passkeyRecoveryCodes'
-    );
+      { returnDocument: 'after' }
+    ).select('+passkeyRecoveryCodes');
     if (!claimedUser) return res.status(401).json({ error: 'Code de récupération invalide ou déjà utilisé.' });
     const token = issueToken(claimedUser);
     await recordIssuedSession(claimedUser._id, token, req, 'recovery_code_login');
