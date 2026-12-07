@@ -2,8 +2,6 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { effectiveStaffRole } = require('../utils/staffAllowlist');
 
-const SESSION_ENFORCEMENT_START = Math.floor(Date.UTC(2026, 11, 3, 0, 0, 0) / 1000);
-
 module.exports = async function(req, res, next) {
   const token = req.header('Authorization')?.replace(/^Bearer\s+/i, '');
 
@@ -23,15 +21,13 @@ module.exports = async function(req, res, next) {
       : 0;
 
     const user = await User.findById(decoded.id).select(
-      '_id sessionVersion staffRole bannedAt banExpiresAt banReason +revokedSessions +activeSessions'
+      '_id sessionVersion staffRole bannedAt banExpiresAt banReason +revokedSessions'
     );
 
     if (
       !user ||
       user.sessionVersion !== tokenSessionVersion ||
-      (decoded.jti && (user.revokedSessions || []).some(session => session.jti === decoded.jti)) ||
-      (decoded.jti && Number.isFinite(decoded.iat) && decoded.iat >= SESSION_ENFORCEMENT_START &&
-        !(user.activeSessions || []).some(session => session.jti === decoded.jti && session.expiresAt > new Date()))
+      (decoded.jti && (user.revokedSessions || []).some(session => session.jti === decoded.jti))
     ) {
       return res.status(401).json({ error: 'Session expirée' });
     }
