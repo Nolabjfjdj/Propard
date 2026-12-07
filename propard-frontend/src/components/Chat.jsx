@@ -547,7 +547,7 @@ export default function Chat({
 
     const handleMessagesRead = data => {
       if (
-        data?.readerId?.toString() !== friendId ||
+        data?.readerId?.toString() !== normalize(friend._id) ||
         !Array.isArray(data.messageIds)
       ) return;
 
