@@ -7,7 +7,7 @@ import { findStoredPrivateKeyForRecovery, publicKeyFromPrivateJwk, encryptPrivat
 import PersonalVault from '../components/PersonalVault';
 
 export default function SettingsPage() {
-  const { token, user } = useAuth();
+  const { token, user, updateUser } = useAuth();
   const { theme, toggleTheme, accent, setAccent } = useTheme();
   const [section, setSection] = useState('main');
   const [passkeys, setPasskeys] = useState([]);
@@ -50,7 +50,11 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!token) return;
     api.get('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
-      .then(response => setReadReceiptsEnabled(response.data.readReceiptsEnabled !== false))
+      .then(response => {
+        const enabled = response.data.readReceiptsEnabled !== false;
+        setReadReceiptsEnabled(enabled);
+        updateUser({ readReceiptsEnabled: enabled });
+      })
       .catch(error => console.error('Impossible de charger les préférences de lecture:', error));
   }, [token]);
 
@@ -60,6 +64,7 @@ export default function SettingsPage() {
     try {
       await api.patch('/api/auth/me', { readReceiptsEnabled: enabled }, { headers });
       setReadReceiptsEnabled(enabled);
+      updateUser({ readReceiptsEnabled: enabled });
     } catch (error) {
       setError(error.response?.data?.error || 'Impossible de modifier cette préférence.');
     } finally {
@@ -569,7 +574,7 @@ export default function SettingsPage() {
                 />
                 Envoyer les confirmations de lecture
               </label>
-              <p style={styles.description}>Si tu désactives cette option, les autres ne verront plus quand tu as lu leurs messages privés. Tu continueras à voir les confirmations des autres.</p>
+              <p style={styles.description}>Les confirmations de lecture sont visibles uniquement si les deux personnes les ont activées. Si l’un de vous les désactive, aucun des deux ne voit les confirmations de l’autre.</p>
             </div>
             {error && <p role="alert" style={styles.error}>{error}</p>}
           </>
