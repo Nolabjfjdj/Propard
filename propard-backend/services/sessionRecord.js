@@ -61,7 +61,8 @@ async function recordIssuedSession(userId, token, req, eventType) {
           }
         }
       }
-    ]
+    ],
+    { updatePipeline: true }
   );
 
   const after = await User.findById(userId).select('+activeSessions').lean();
