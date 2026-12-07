@@ -50,11 +50,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!token) return;
     api.get('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
-      .then(response => {
-        const enabled = response.data.readReceiptsEnabled !== false;
-        setReadReceiptsEnabled(enabled);
-        updateUser({ readReceiptsEnabled: enabled });
-      })
+      .then(response => setReadReceiptsEnabled(response.data.readReceiptsEnabled !== false))
       .catch(error => console.error('Impossible de charger les préférences de lecture:', error));
   }, [token]);
 
