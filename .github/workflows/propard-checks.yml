@@ -3,12 +3,15 @@ name: Propard final account lifecycle checks
 on:
   push:
     branches:
+      - main
       - feature/propard-full-upgrade
       - fix/mobile-chat-scheduling-ai-media
       - security/fix-audit-dec-2026
   pull_request:
     branches:
       - main
+  schedule:
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 permissions:
