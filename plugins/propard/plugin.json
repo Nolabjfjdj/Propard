@@ -36,7 +36,9 @@
           "Affiche ma liste d'amis Propard.",
           "Affiche les groupes Propard auxquels je participe."
         ],
-        "brandColor": "#5b8af0"
+        "brandColor": "#5b8af0",
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
       }
     }
   }
