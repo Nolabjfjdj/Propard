@@ -13,7 +13,7 @@ function matches(record, filter) {
   });
 }
 
-function createMemoryModel(initial = []) {
+function createMemoryModel(initial = [], defaults = {}) {
   const records = [...initial];
   return {
     records,
@@ -27,7 +27,7 @@ function createMemoryModel(initial = []) {
       return { ...record };
     },
     async create(document) {
-      const record = { ...document };
+      const record = { ...defaults, ...document };
       records.push(record);
       return record;
     },
@@ -61,7 +61,7 @@ function createHarness() {
     }]),
     OAuthAuthorizationCode: createMemoryModel(),
     OAuthAccessToken: createMemoryModel(),
-    OAuthRefreshToken: createMemoryModel()
+    OAuthRefreshToken: createMemoryModel([], { usedAt: null, revokedAt: null })
   };
   const service = createOAuthTokenService(models, {
     now: () => new Date(now),
