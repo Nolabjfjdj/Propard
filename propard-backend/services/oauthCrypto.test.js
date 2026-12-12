@@ -35,7 +35,7 @@ test('creates the RFC 7636 S256 challenge', () => {
 
   assert.equal(
     createPkceChallenge(verifier),
-    'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw5c'
+    'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
   );
 });
 
