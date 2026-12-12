@@ -12,6 +12,7 @@ const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
+const RESOURCE_METADATA_URL = 'https://propard.site/.well-known/oauth-protected-resource/api/mcp';
 const allowedMcpOrigins = new Set(
   (process.env.MCP_ALLOWED_ORIGINS || process.env.FRONTEND_ORIGINS || 'https://propard.site')
     .split(',')
@@ -36,21 +37,71 @@ const mcpLimiter = createRateLimiter({
 const tools = [
   {
     name: 'propard_get_my_profile',
-    description: 'Use this to read the authenticated Propard user’s public profile. Requires profile.read. Returns only username, display name, status message, and profile badge.',
+    title: 'Lire mon profil Propard',
+    description: 'Read the authenticated Propard user’s public profile. Requires profile.read. Returns only username, display name, status message, and profile badge.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+    outputSchema: {
+      type: 'object',
+      properties: {
+        username: { type: 'string' },
+        displayName: { type: ['string', 'null'] },
+        statusMessage: { type: ['string', 'null'] },
+        profileBadge: { type: ['string', 'null'] }
+      },
+      required: ['username', 'displayName', 'statusMessage', 'profileBadge'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: {
+      securitySchemes: [{ type: 'oauth2', scopes: ['profile.read'] }]
+    }
   },
   {
     name: 'propard_list_friends',
-    description: 'Use this to list the authenticated Propard user’s friends. Requires friends.read. Returns only usernames, display names, nicknames, and profile badges.',
+    title: 'Lister mes amis Propard',
+    description: 'List the authenticated Propard user’s friends. Requires friends.read. Returns only usernames, display names, nicknames, and profile badges.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+    outputSchema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          username: { type: 'string' },
+          displayName: { type: ['string', 'null'] },
+          nickname: { type: ['string', 'null'] },
+          profileBadge: { type: ['string', 'null'] }
+        },
+        required: ['username', 'displayName', 'nickname', 'profileBadge'],
+        additionalProperties: false
+      }
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: {
+      securitySchemes: [{ type: 'oauth2', scopes: ['friends.read'] }]
+    }
   },
   {
     name: 'propard_list_groups',
-    description: 'Use this to list groups the authenticated Propard user belongs to. Requires groups.read. Returns only group names, member counts, and the user’s role.',
+    title: 'Lister mes groupes Propard',
+    description: 'List groups the authenticated Propard user belongs to. Requires groups.read. Returns only group names, member counts, and the user’s role.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+    outputSchema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          memberCount: { type: 'integer', minimum: 0 },
+          myRole: { type: 'string' }
+        },
+        required: ['name', 'memberCount', 'myRole'],
+        additionalProperties: false
+      }
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: {
+      securitySchemes: [{ type: 'oauth2', scopes: ['groups.read'] }]
+    }
   }
 ];
 
@@ -64,11 +115,26 @@ function bearerToken(req) {
   return match ? match[1] : null;
 }
 
-function sendAuthChallenge(res) {
-  res.setHeader(
-    'WWW-Authenticate',
-    'Bearer resource_metadata="https://propard.site/.well-known/oauth-protected-resource/api/mcp", scope="profile.read friends.read groups.read"'
-  );
+function sendAuthChallenge(res, scope, error, description) {
+  const safeDescription = String(description || 'Authorization is required.')
+    .replace(/["\\]/g, '')
+    .slice(0, 180);
+  const challenge = `Bearer resource_metadata="${RESOURCE_METADATA_URL}", error="${error}", error_description="${safeDescription}", scope="${scope}"`;
+  res.setHeader('WWW-Authenticate', challenge);
+  return challenge;
+}
+
+function toolAuthError(res, id, scope, error, description) {
+  const challenge = sendAuthChallenge(res, scope, error, description);
+  return res.status(200).json({
+    jsonrpc: '2.0',
+    id,
+    result: {
+      content: [{ type: 'text', text: `Authentication required: ${description}` }],
+      _meta: { 'mcp/www_authenticate': [challenge] },
+      isError: true
+    }
+  });
 }
 
 function hasOnlyEmptyArguments(args) {
@@ -147,21 +213,21 @@ async function callTool(name, args, principal) {
 
   if (name === 'propard_get_my_profile') {
     if (!principal.scopes.includes('profile.read')) {
-      throw Object.assign(new Error('Le scope profile.read n’a pas été accordé.'), { code: 'missing_scope' });
+      throw Object.assign(new Error('Le scope profile.read doit être autorisé.'), { code: 'missing_scope', scope: 'profile.read' });
     }
     return getMyProfile(principal.userId);
   }
 
   if (name === 'propard_list_friends') {
     if (!principal.scopes.includes('friends.read')) {
-      throw Object.assign(new Error('Le scope friends.read n’a pas été accordé.'), { code: 'missing_scope' });
+      throw Object.assign(new Error('Le scope friends.read doit être autorisé.'), { code: 'missing_scope', scope: 'friends.read' });
     }
     return listFriends(principal.userId);
   }
 
   if (name === 'propard_list_groups') {
     if (!principal.scopes.includes('groups.read')) {
-      throw Object.assign(new Error('Le scope groups.read n’a pas été accordé.'), { code: 'missing_scope' });
+      throw Object.assign(new Error('Le scope groups.read doit être autorisé.'), { code: 'missing_scope', scope: 'groups.read' });
     }
     return listGroups(principal.userId);
   }
@@ -199,25 +265,6 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
     return res.status(400).json(rpcError(id, -32600, 'Unsupported or missing MCP protocol version'));
   }
 
-  const token = bearerToken(req);
-  if (!token) {
-    sendAuthChallenge(res);
-    return res.status(401).json(rpcError(id, -32001, 'Authentication required'));
-  }
-
-  let principal;
-  try {
-    principal = await resourceService.authenticateAccessToken(token);
-  } catch (error) {
-    console.error('MCP token validation failed:', error.message);
-    return res.status(503).json(rpcError(id, -32603, 'Authentication service unavailable'));
-  }
-
-  if (!principal) {
-    sendAuthChallenge(res);
-    return res.status(401).json(rpcError(id, -32001, 'Invalid or expired access token'));
-  }
-
   if (payload.method.startsWith('notifications/')) {
     return res.status(202).end();
   }
@@ -243,22 +290,48 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
     return res.json({
       jsonrpc: '2.0',
       id,
-      result: {
-        tools: tools.filter(tool => {
-          const requiredScope = tool.name === 'propard_get_my_profile'
-            ? 'profile.read'
-            : tool.name === 'propard_list_friends'
-              ? 'friends.read'
-              : 'groups.read';
-          return principal.scopes.includes(requiredScope);
-        })
-      }
+      result: { tools }
     });
   }
 
   if (payload.method === 'tools/call') {
     const name = payload.params?.name;
     const args = payload.params?.arguments ?? {};
+    const requiredScope = name === 'propard_get_my_profile'
+      ? 'profile.read'
+      : name === 'propard_list_friends'
+        ? 'friends.read'
+        : name === 'propard_list_groups'
+          ? 'groups.read'
+          : null;
+
+    if (!requiredScope) {
+      return res.json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: 'Outil inconnu.' }],
+          isError: true
+        }
+      });
+    }
+
+    const token = bearerToken(req);
+    if (!token) {
+      return toolAuthError(res, id, requiredScope, 'invalid_token', 'Une autorisation Propard valide est nécessaire.');
+    }
+
+    let principal;
+    try {
+      principal = await resourceService.authenticateAccessToken(token);
+    } catch (error) {
+      console.error('MCP token validation failed:', error.message);
+      return res.status(503).json(rpcError(id, -32603, 'Authentication service unavailable'));
+    }
+
+    if (!principal) {
+      return toolAuthError(res, id, requiredScope, 'invalid_token', 'Le jeton Propard est invalide, expiré ou révoqué.');
+    }
 
     try {
       const result = await callTool(name, args, principal);
@@ -272,6 +345,10 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
         }
       });
     } catch (error) {
+      if (error.code === 'missing_scope') {
+        return toolAuthError(res, id, error.scope, 'insufficient_scope', error.message);
+      }
+
       return res.json({
         jsonrpc: '2.0',
         id,
