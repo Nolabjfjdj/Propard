@@ -192,7 +192,7 @@ export default function AuthPage({ mode }) {
       if (returnTo) {
         try {
           const parsed = new URL(returnTo, window.location.origin);
-          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
             destination = parsed.pathname + parsed.search;
           }
         } catch {
@@ -252,7 +252,7 @@ export default function AuthPage({ mode }) {
       if (returnTo) {
         try {
           const parsed = new URL(returnTo, window.location.origin);
-          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
             destination = parsed.pathname + parsed.search;
           }
         } catch {
