@@ -79,6 +79,7 @@ function redirectWithError(res, redirectUri, state, error) {
   const target = new URL(redirectUri);
   target.searchParams.set('error', error);
   if (state) target.searchParams.set('state', state);
+  target.searchParams.set('iss', ISSUER);
   return res.redirect(302, target.toString());
 }
 
@@ -96,7 +97,8 @@ router.get('/.well-known/oauth-authorization-server', (req, res) => {
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: SUPPORTED_SCOPES
+    scopes_supported: SUPPORTED_SCOPES,
+    authorization_response_iss_parameter_supported: true
   });
 });
 
@@ -186,7 +188,8 @@ router.get('/oauth/authorize', async (req, res) => {
       scope,
       state,
       code_challenge: codeChallenge,
-      code_challenge_method: challengeMethod
+      code_challenge_method: challengeMethod,
+      resource
     } = req.query;
 
     if (
@@ -198,7 +201,8 @@ router.get('/oauth/authorize', async (req, res) => {
       state.length > 512 ||
       typeof codeChallenge !== 'string' ||
       !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge) ||
-      challengeMethod !== 'S256'
+      challengeMethod !== 'S256' ||
+      resource !== RESOURCE
     ) {
       return res.status(400).send('Requête OAuth invalide.');
     }
@@ -342,6 +346,7 @@ router.post('/oauth/authorize/approve', authMiddleware, async (req, res) => {
     const target = new URL(request.redirectUri);
     target.searchParams.set('code', code);
     target.searchParams.set('state', request.state);
+    target.searchParams.set('iss', ISSUER);
 
     return res.json({ redirect_url: target.toString() });
   } catch (error) {
@@ -375,6 +380,7 @@ router.post('/oauth/authorize/deny', authMiddleware, async (req, res) => {
     const target = new URL(request.redirectUri);
     target.searchParams.set('error', 'access_denied');
     target.searchParams.set('state', request.state);
+    target.searchParams.set('iss', ISSUER);
 
     return res.json({ redirect_url: target.toString() });
   } catch (error) {
@@ -394,6 +400,9 @@ router.post('/oauth/token', tokenLimiter, async (req, res) => {
 
     if (typeof clientId !== 'string' || !clientId) {
       return res.status(400).json({ error: 'invalid_client' });
+    }
+    if (req.body.resource !== RESOURCE) {
+      return res.status(400).json({ error: 'invalid_target' });
     }
 
     let tokens;
