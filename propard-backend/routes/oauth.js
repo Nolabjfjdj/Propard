@@ -15,7 +15,7 @@ const { getClientIp } = require('../utils/clientIp');
 const { generateOpaqueToken, hashOpaqueToken } = require('../services/oauthCrypto');
 const {
   createOAuthTokenService,
-  normalizeScopes,
+  parseScopeString,
   AUTHORIZATION_CODE_TTL_MS
 } = require('../services/oauthTokenService');
 
@@ -50,14 +50,7 @@ function noStore(res) {
   res.setHeader('Pragma', 'no-cache');
 }
 
-function parseScopes(value) {
-  if (typeof value !== 'string') return null;
-  try {
-    return normalizeScopes(value.trim().split(/\\s+/).filter(Boolean));
-  } catch {
-    return null;
-  }
-}
+const parseScopes = parseScopeString;
 
 function validRedirectUri(value) {
   if (typeof value !== 'string' || value.length > 2048) return false;
