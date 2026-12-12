@@ -108,11 +108,30 @@ function createOAuthTokenService(models, options = {}) {
     await findActiveClient(clientId, redirectUri);
 
     const timestamp = now();
-    const codeRecord = await OAuthAuthorizationCode.findOneAndUpdate(
+    const codeHash = hashToken(code);
+    const codeRecord = await OAuthAuthorizationCode.findOne({
+      codeHash,
+      clientId,
+      redirectUri,
+      consumedAt: null,
+      expiresAt: { $gt: timestamp }
+    });
+
+    if (
+      !codeRecord ||
+      codeRecord.codeChallengeMethod !== 'S256' ||
+      !verifyPkceChallenge(codeVerifier, codeRecord.codeChallenge, 'S256')
+    ) {
+      throw oauthError('invalid_grant');
+    }
+
+    const consumed = await OAuthAuthorizationCode.findOneAndUpdate(
       {
-        codeHash: hashToken(code),
+        codeHash,
         clientId,
         redirectUri,
+        codeChallenge: codeRecord.codeChallenge,
+        codeChallengeMethod: 'S256',
         consumedAt: null,
         expiresAt: { $gt: timestamp }
       },
@@ -120,20 +139,13 @@ function createOAuthTokenService(models, options = {}) {
       { new: true }
     );
 
-    if (!codeRecord) throw oauthError('invalid_grant');
+    if (!consumed) throw oauthError('invalid_grant');
 
-    if (
-      codeRecord.codeChallengeMethod !== 'S256' ||
-      !verifyPkceChallenge(codeVerifier, codeRecord.codeChallenge, 'S256')
-    ) {
-      throw oauthError('invalid_grant');
-    }
-
-    const scopes = normalizeScopes(codeRecord.scopes);
+    const scopes = normalizeScopes(consumed.scopes);
     return issueTokens({
-      userId: codeRecord.userId,
+      userId: consumed.userId,
       clientId,
-      audience: codeRecord.audience,
+      audience: consumed.audience,
       scopes
     });
   }
