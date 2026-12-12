@@ -16,6 +16,14 @@ test('MCP tools declare OAuth scopes and read-only behavior', () => {
     ['propard_get_group_info', 'groups.read']
   ]);
 
+  const groupsTool = mcpRouter.tools.find(tool => tool.name === 'propard_list_groups');
+  assert.deepEqual(groupsTool.outputSchema.properties.groups.items.required, [
+    'groupId',
+    'name',
+    'memberCount',
+    'myRole'
+  ]);
+
   for (const tool of mcpRouter.tools) {
     assert.equal(expected.get(tool.name), tool._meta.securitySchemes[0].scopes[0]);
     assert.equal(tool.annotations.readOnlyHint, true);
