@@ -8,6 +8,7 @@ const OAuthRefreshToken = require('../models/OAuthRefreshToken');
 const OAuthClient = require('../models/OAuthClient');
 
 const { createOAuthResourceService } = require('../services/oauthResourceService');
+const { hashOpaqueToken } = require('../services/oauthCrypto');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 
@@ -30,7 +31,12 @@ const resourceService = createOAuthResourceService({
 const mcpLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 180,
-  keyFn: req => `mcp:${getClientIp(req) || 'unknown'}`,
+  keyFn: req => {
+    const token = bearerToken(req);
+    return token
+      ? `mcp:token:${hashOpaqueToken(token)}`
+      : `mcp:ip:${getClientIp(req) || 'unknown'}`;
+  },
   message: 'Trop de requêtes MCP.'
 });
 
