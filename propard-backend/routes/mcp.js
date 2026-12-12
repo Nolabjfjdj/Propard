@@ -281,7 +281,18 @@ async function listGroups(userId) {
 async function callTool(name, args, principal) {
   const definition = tools.find(tool => tool.name === name);
   if (!definition) throw Object.assign(new Error('Outil inconnu.'), { code: 'unknown_tool' });
-  if (!hasOnlyEmptyArguments(args)) {
+  if (name === 'propard_get_code_info') {
+    if (
+      !args ||
+      typeof args !== 'object' ||
+      Array.isArray(args) ||
+      Object.keys(args).some(key => !['scope', 'query'].includes(key)) ||
+      !Object.prototype.hasOwnProperty.call(args, 'scope') ||
+      !Object.prototype.hasOwnProperty.call(args, 'query')
+    ) {
+      throw Object.assign(new Error('Arguments invalides.'), { code: 'invalid_arguments' });
+    }
+  } else if (!hasOnlyEmptyArguments(args)) {
     throw Object.assign(new Error('Cet outil ne prend aucun argument.'), { code: 'invalid_arguments' });
   }
 
