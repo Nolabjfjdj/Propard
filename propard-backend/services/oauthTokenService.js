@@ -77,6 +77,7 @@ function createOAuthTokenService(models, options = {}) {
       clientId,
       audience,
       scopes,
+      revokedAt: null,
       expiresAt: new Date(issuedAt.getTime() + ACCESS_TOKEN_TTL_MS),
       createdAt: issuedAt
     });
@@ -201,6 +202,7 @@ function createOAuthTokenService(models, options = {}) {
       clientId: previous.clientId,
       audience: previous.audience,
       scopes: previous.scopes,
+      revokedAt: null,
       expiresAt: new Date(timestamp.getTime() + ACCESS_TOKEN_TTL_MS),
       createdAt: timestamp
     });
