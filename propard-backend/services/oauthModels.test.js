@@ -37,11 +37,16 @@ test('access tokens store only a hash and have revocation and expiry fields', ()
 
   assert.equal(schema.path('tokenHash').options.select, false);
   assert.equal(schema.path('tokenHash').options.unique, true);
+  assert.equal(schema.path('familyId').options.required, true);
   assert.ok(schema.path('revokedAt'));
   assert.ok(schema.path('audience'));
   assert.ok(schema.path('scopes'));
   assert.equal(
     schema.indexes().some(([keys, options]) => keys.expiresAt === 1 && options.expireAfterSeconds === 0),
+    true
+  );
+  assert.equal(
+    schema.indexes().some(([keys]) => keys.familyId === 1 && keys.revokedAt === 1),
     true
   );
 });
