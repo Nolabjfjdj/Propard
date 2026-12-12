@@ -17,6 +17,14 @@ const scopeLabels = {
   }
 };
 
+function getRedirectHost(uri) {
+  try {
+    return new URL(uri).host;
+  } catch {
+    return 'domaine inconnu';
+  }
+}
+
 export default function OAuthConsentPage() {
   const { token } = useAuth();
   const [request, setRequest] = useState(null);
@@ -110,6 +118,9 @@ export default function OAuthConsentPage() {
             <p style={styles.intro}>
               <strong>{request.client_name}</strong> souhaite accéder à certaines informations de ton compte Propard.
             </p>
+            <div style={styles.destination}>
+              Destination après autorisation : <strong>{getRedirectHost(request.redirect_uri)}</strong>
+            </div>
             <div style={styles.scopeList}>
               {(request.scopes || []).map(scope => {
                 const details = scopeLabels[scope];
@@ -125,7 +136,7 @@ export default function OAuthConsentPage() {
               })}
             </div>
             <p style={styles.warning}>
-              Tu peux révoquer cet accès ultérieurement. Tes messages privés, clés de chiffrement et sauvegardes E2EE ne sont pas partagés.
+              Vérifie le domaine de destination avant d’autoriser. Tes messages privés, clés de chiffrement et sauvegardes E2EE ne sont pas partagés.
             </p>
             {error && <div role="alert" style={styles.error}>{error}</div>}
             <div style={styles.actions}>
@@ -191,6 +202,14 @@ const styles = {
     marginBottom: 20
   },
   muted: { color: 'var(--text-secondary)' },
+  destination: {
+    padding: 12,
+    border: '1px solid var(--border)',
+    borderRadius: 10,
+    color: 'var(--text-secondary)',
+    fontSize: 12,
+    overflowWrap: 'anywhere'
+  },
   scopeList: {
     display: 'grid',
     gap: 12,
