@@ -319,7 +319,7 @@ const tools = [
       required: ['success', 'message'],
       additionalProperties: false
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friend_requests.write'] }] }
   }
 
@@ -552,6 +552,10 @@ async function acceptFriendRequest(userId, fromUserId) {
   ]);
   if (!currentUser || !fromUser) throw new Error("Cet utilisateur n'existe plus.");
 
+  const requestIndex = (currentUser.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
+  if (requestIndex === -1) throw new Error('Demande introuvable.');
+
+  enforceFriendActionLimit(userId, 'accept');
   const blocked =
     (currentUser.blockedUsers || []).some(id => id.toString() === fromUserId) ||
     (fromUser.blockedUsers || []).some(id => id.toString() === userId.toString());
@@ -560,11 +564,6 @@ async function acceptFriendRequest(userId, fromUserId) {
     await currentUser.save();
     throw new Error("Impossible d'accepter cette demande.");
   }
-
-  const requestIndex = (currentUser.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
-  if (requestIndex === -1) throw new Error('Demande introuvable.');
-
-  enforceFriendActionLimit(userId, 'accept');
   currentUser.friendRequests.splice(requestIndex, 1);
   if (!(currentUser.friends || []).some(friend => friend.userId.toString() === fromUserId)) {
     currentUser.friends.push({ userId: fromUserId, nickname: null });
