@@ -278,6 +278,7 @@ router.get('/oauth/authorize/request/:requestId', authMiddleware, async (req, re
 
     return res.json({
       client_name: client.clientName,
+      redirect_uri: request.redirectUri,
       scopes: request.scopes,
       expires_at: request.expiresAt
     });
