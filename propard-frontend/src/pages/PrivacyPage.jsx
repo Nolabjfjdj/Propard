@@ -969,18 +969,19 @@ export default function PrivacyPage() {
             Propard peut être connecté à un client compatible avec le Model Context
             Protocol (MCP), notamment ChatGPT, lorsque l'utilisateur choisit cette
             connexion et autorise explicitement les accès demandés depuis l'écran
-            de consentement Propard. Les outils MCP actuellement prévus sont en
-            lecture seule et ne fonctionnent qu'avec les autorisations accordées.
+            de consentement Propard. Les outils MCP sont en lecture seule et ne fonctionnent qu'avec les
+            autorisations accordées.
           </p>
 
           <p style={styles.text}>
             Selon les autorisations accordées, les données susceptibles d'être
             transmises au client connecté sont limitées aux informations suivantes :
-            les informations publiques du profil (pseudo, nom affiché, statut,
-            badge et date de création), les informations de la liste d'amis
-            (identifiants, pseudos, noms affichés, surnoms et badges), ainsi que
-            les informations de groupe (nom, dates, nombre de membres et rôle de
-            l'utilisateur dans le groupe).
+            les informations publiques du profil (pseudo, nom affiché, statut et
+            badge), les informations de la liste d'amis (pseudos, noms affichés,
+            surnoms et badges), ainsi que les informations de groupe (nom, nombre
+            de membres et rôle de l'utilisateur dans le groupe). Les identifiants
+            internes des comptes et des groupes, ainsi que les dates de création
+            et d'activité, ne sont pas renvoyés par les outils MCP.
           </p>
 
           <p style={styles.text}>
