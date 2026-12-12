@@ -107,11 +107,12 @@ const tools = [
           items: {
         type: 'object',
         properties: {
+          groupId: { type: 'string' },
           name: { type: 'string' },
           memberCount: { type: 'integer', minimum: 0 },
           myRole: { type: 'string' }
         },
-        required: ['name', 'memberCount', 'myRole'],
+        required: ['groupId', 'name', 'memberCount', 'myRole'],
         additionalProperties: false
           }
         }
@@ -337,6 +338,7 @@ async function listGroups(userId) {
     const membership = members.find(member => member.userId?.toString() === userId);
 
     return {
+      groupId: group._id.toString(),
       name: group.name,
       memberCount: members.length,
       myRole: membership?.role || 'member'
