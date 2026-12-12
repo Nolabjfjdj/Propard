@@ -11,6 +11,14 @@ const { createOAuthResourceService } = require('../services/oauthResourceService
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 
+const MCP_PROTOCOL_VERSION = '2025-03-26';
+const allowedMcpOrigins = new Set(
+  (process.env.MCP_ALLOWED_ORIGINS || process.env.FRONTEND_ORIGINS || 'https://propard.site')
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean)
+);
+
 const resourceService = createOAuthResourceService({
   OAuthAccessToken,
   OAuthRefreshToken,
@@ -183,9 +191,18 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
     return res.status(400).json(rpcError(id, -32600, 'Invalid Request'));
   }
 
+  const origin = req.get('origin');
+  if (origin && !allowedMcpOrigins.has(origin)) {
+    return res.status(403).json(rpcError(id, -32000, 'Forbidden Origin'));
+  }
+
   const accept = req.get('accept') || '';
-  if (!accept.includes('application/json') && !accept.includes('text/event-stream') && accept !== '*/*') {
+  if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
     return res.status(406).json(rpcError(id, -32000, 'Not Acceptable'));
+  }
+
+  if (payload.method !== 'initialize' && req.get('MCP-Protocol-Version') !== MCP_PROTOCOL_VERSION) {
+    return res.status(400).json(rpcError(id, -32600, 'Unsupported or missing MCP protocol version'));
   }
 
   const token = bearerToken(req);
@@ -216,7 +233,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
       jsonrpc: '2.0',
       id,
       result: {
-        protocolVersion: '2025-03-26',
+        protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'Propard', version: '1.0.0' },
         instructions: 'Propard exposes read-only profile, friend-list, and group-list tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and staff or security records are never available through this server.'
