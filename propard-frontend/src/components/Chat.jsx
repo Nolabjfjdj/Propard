@@ -825,16 +825,23 @@ export default function Chat({
     if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey) return;
 
     const sentKey = `propard_chatgpt_sent_${initialDraft.nonce}`;
-    if (sessionStorage.getItem(sentKey)) return;
+    const previousStatus = localStorage.getItem(sentKey);
+    if (previousStatus === 'sent' || previousStatus === 'pending') return;
+    if (previousStatus === 'failed') {
+      setInput(initialDraft.message);
+      return;
+    }
 
-    sessionStorage.setItem(sentKey, 'pending');
+    localStorage.setItem(sentKey, 'pending');
 
     const sendDraft = async () => {
       const sent = await sendMessage(initialDraft.message);
       if (sent) {
+        localStorage.setItem(sentKey, 'sent');
         sessionStorage.removeItem('propard_chatgpt_pending_draft');
         onInitialDraftSent?.();
       } else {
+        localStorage.setItem(sentKey, 'failed');
         setInput(initialDraft.message);
       }
     };
