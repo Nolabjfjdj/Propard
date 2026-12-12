@@ -5,7 +5,7 @@ const express = require('express');
 const mcpRouter = require('./mcp');
 
 test('MCP tools declare OAuth scopes and read-only behavior', () => {
-  assert.equal(mcpRouter.tools.length, 9);
+  assert.equal(mcpRouter.tools.length, 6);
 
   const expected = new Map([
     ['propard_get_my_profile', 'profile.read'],
@@ -14,9 +14,6 @@ test('MCP tools declare OAuth scopes and read-only behavior', () => {
     ['propard_get_code_info', 'knowledge.read'],
     ['propard_list_friend_requests', 'friend_requests.read'],
     ['propard_get_group_info', 'groups.read'],
-    ['propard_send_friend_request', 'friends.write'],
-    ['propard_accept_friend_request', 'friend_requests.write'],
-    ['propard_decline_friend_request', 'friend_requests.write']
   ]);
 
   const groupsTool = mcpRouter.tools.find(tool => tool.name === 'propard_list_groups');
@@ -29,9 +26,8 @@ test('MCP tools declare OAuth scopes and read-only behavior', () => {
 
   for (const tool of mcpRouter.tools) {
     assert.equal(expected.get(tool.name), tool._meta.securitySchemes[0].scopes[0]);
-    const isWriteTool = ['propard_send_friend_request', 'propard_accept_friend_request', 'propard_decline_friend_request'].includes(tool.name);
-    assert.equal(tool.annotations.readOnlyHint, !isWriteTool);
-    assert.equal(tool.annotations.destructiveHint, tool.name === 'propard_decline_friend_request');
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.equal(tool.annotations.destructiveHint, false);
     assert.equal(tool.inputSchema.additionalProperties, false);
     assert.ok(tool.outputSchema);
     assert.equal(tool.outputSchema.type, 'object');
@@ -119,7 +115,7 @@ test('MCP discovery is public and tool invocation triggers OAuth linking', async
   });
 
   assert.equal(listed.status, 200);
-  assert.equal((await listed.json()).result.tools.length, 9);
+  assert.equal((await listed.json()).result.tools.length, 6);
 
   const called = await fetch(url, {
     method: 'POST',
