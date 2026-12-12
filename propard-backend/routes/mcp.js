@@ -7,7 +7,7 @@ const OAuthAccessToken = require('../models/OAuthAccessToken');
 const OAuthRefreshToken = require('../models/OAuthRefreshToken');
 const OAuthClient = require('../models/OAuthClient');
 
-const { createOAuthResourceService, MCP_AUDIENCE } = require('../services/oauthResourceService');
+const { createOAuthResourceService } = require('../services/oauthResourceService');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 
@@ -232,7 +232,16 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
     return res.json({
       jsonrpc: '2.0',
       id,
-      result: { tools }
+      result: {
+        tools: tools.filter(tool => {
+          const requiredScope = tool.name === 'propard_get_my_profile'
+            ? 'profile.read'
+            : tool.name === 'propard_list_friends'
+              ? 'friends.read'
+              : 'groups.read';
+          return principal.scopes.includes(requiredScope);
+        })
+      }
     });
   }
 
