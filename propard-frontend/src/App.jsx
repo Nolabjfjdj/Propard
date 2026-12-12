@@ -7,6 +7,7 @@ import ContactPage from './pages/ContactPage';
 import AdminPage from './pages/AdminPage';
 import StaffPage from './pages/StaffPage';
 import PasswordResetPage from './pages/PasswordResetPage';
+import OAuthConsentPage from './pages/OAuthConsentPage';
 import AccountHelpStatusPage from './pages/AccountHelpStatusPage';
 import SupportConversationPage from './pages/SupportConversationPage';
 import PrivacyPage from './pages/PrivacyPage';
@@ -188,7 +189,17 @@ export default function App() {
     }
 
     if ((path === '/login' || path === '/register') && user) {
-      window.history.replaceState({}, '', '/');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {}
+      }
+      window.history.replaceState({}, '', destination);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   }, [loading, user, path]);
@@ -230,6 +241,17 @@ export default function App() {
     }
 
     return <AuthPage mode="register" />;
+  }
+
+  if (path === '/oauth/consent') {
+    if (!user) {
+      const returnTo = window.location.pathname + window.location.search;
+      window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(returnTo)}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return null;
+    }
+
+    return <OAuthConsentPage />;
   }
 
   const aiRoute = /^\/ai(?:\/([^/]+))?\/?$/.exec(path);
