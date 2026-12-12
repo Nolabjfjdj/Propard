@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { effectiveStaffRole } = require('../utils/staffAllowlist');
+const { hasActiveSession } = require('../services/sessionValidation');
 
 module.exports = async function(req, res, next) {
   const token = req.header('Authorization')?.replace(/^Bearer\s+/i, '');
@@ -21,11 +22,12 @@ module.exports = async function(req, res, next) {
       : 0;
 
     const user = await User.findById(decoded.id).select(
-      '_id sessionVersion staffRole bannedAt banExpiresAt banReason +revokedSessions'
+      '_id sessionVersion staffRole bannedAt banExpiresAt banReason +revokedSessions +activeSessions'
     );
 
     if (
       !user ||
+      !hasActiveSession(user.activeSessions, decoded.jti) ||
       user.sessionVersion !== tokenSessionVersion ||
       (decoded.jti && (user.revokedSessions || []).some(session => session.jti === decoded.jti))
     ) {
