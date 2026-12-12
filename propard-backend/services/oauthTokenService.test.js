@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createOAuthTokenService } = require('./oauthTokenService');
+const { createOAuthTokenService, parseScopeString } = require('./oauthTokenService');
 const { createPkceChallenge, hashOpaqueToken } = require('./oauthCrypto');
 
 function matches(record, filter) {
@@ -74,6 +74,18 @@ function createHarness() {
   });
   return { now, models, service };
 }
+
+
+test('parses OAuth scope strings separated by spaces, tabs, and newlines', () => {
+  assert.deepEqual(
+    parseScopeString('profile.read friends.read\\tgroups.read\\noffline_access'),
+    ['profile.read', 'friends.read', 'groups.read', 'offline_access']
+  );
+  assert.deepEqual(parseScopeString('  profile.read   groups.read  '), ['profile.read', 'groups.read']);
+  assert.equal(parseScopeString('profile.read unknown.read'), null);
+  assert.equal(parseScopeString('   '), null);
+  assert.equal(parseScopeString(['profile.read']), null);
+});
 
 test('rejects invalid PKCE without consuming the authorization code', async () => {
   const { now, models, service } = createHarness();
