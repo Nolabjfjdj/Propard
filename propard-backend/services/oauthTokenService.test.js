@@ -58,6 +58,7 @@ function createHarness() {
       clientId: 'chatgpt-client',
       disabledAt: null,
       grantTypes: ['authorization_code', 'refresh_token'],
+      scopes: ['profile.read', 'friends.read', 'groups.read'],
       redirectUris: ['https://chatgpt.com/callback']
     }]),
     OAuthAuthorizationCode: createMemoryModel(),
