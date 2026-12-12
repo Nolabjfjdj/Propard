@@ -176,5 +176,5 @@ test('rotates refresh tokens and revokes the family if an old token is reused', 
     error => error.oauthCode === 'invalid_grant'
   );
 
-  assert.ok(models.OAuthRefreshToken.records.every(record => record.revokedAt instanceof Date));
+  assert.ok(models.OAuthRefreshToken.records.every(record => record.revokedAt instanceof Date), JSON.stringify(models.OAuthRefreshToken.records.map(record => ({ familyId: record.familyId, usedAt: record.usedAt, revokedAt: record.revokedAt }))));
 });
