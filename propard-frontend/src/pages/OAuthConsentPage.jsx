@@ -14,6 +14,10 @@ const scopeLabels = {
   'groups.read': {
     title: 'Voir tes groupes',
     description: 'Consulter les noms de tes groupes et ton rôle dans chacun.'
+  },
+  offline_access: {
+    title: 'Maintenir la connexion',
+    description: 'Permet de renouveler l’autorisation sans redemander ta connexion. Ne donne pas accès à des données supplémentaires.'
   }
 };
 
