@@ -5,13 +5,15 @@ const express = require('express');
 const mcpRouter = require('./mcp');
 
 test('MCP tools declare OAuth scopes and read-only behavior', () => {
-  assert.equal(mcpRouter.tools.length, 4);
+  assert.equal(mcpRouter.tools.length, 6);
 
   const expected = new Map([
     ['propard_get_my_profile', 'profile.read'],
     ['propard_list_friends', 'friends.read'],
     ['propard_list_groups', 'groups.read'],
-    ['propard_get_code_info', 'knowledge.read']
+    ['propard_get_code_info', 'knowledge.read'],
+    ['propard_list_friend_requests', 'friend_requests.read'],
+    ['propard_get_group_info', 'groups.read']
   ]);
 
   for (const tool of mcpRouter.tools) {
@@ -105,7 +107,7 @@ test('MCP discovery is public and tool invocation triggers OAuth linking', async
   });
 
   assert.equal(listed.status, 200);
-  assert.equal((await listed.json()).result.tools.length, 4);
+  assert.equal((await listed.json()).result.tools.length, 6);
 
   const called = await fetch(url, {
     method: 'POST',
