@@ -13,7 +13,8 @@ const MCP_AUDIENCE = 'https://propard.site/api/mcp';
 const ALLOWED_SCOPES = new Set([
   'profile.read',
   'friends.read',
-  'groups.read'
+  'groups.read',
+  'offline_access'
 ]);
 
 function oauthError(code, status = 400) {
