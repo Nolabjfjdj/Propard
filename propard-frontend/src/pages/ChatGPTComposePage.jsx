@@ -34,18 +34,23 @@ function readIncomingDraft() {
 export default function ChatGPTComposePage() {
   const { user, token, loading } = useAuth();
   const [draft] = useState(readIncomingDraft);
+  const draftIsValid = Boolean(
+    draft &&
+    typeof draft.recipient === 'string' &&
+    draft.recipient.trim() &&
+    typeof draft.message === 'string' &&
+    draft.message.trim() &&
+    typeof draft.nonce === 'string' &&
+    /^[a-f0-9-]{16,64}$/i.test(draft.nonce)
+  );
   const [friendId, setFriendId] = useState(null);
-  const [error, setError] = useState('');
-  const [resolving, setResolving] = useState(true);
+  const [error, setError] = useState(
+    draftIsValid ? '' : 'Le brouillon de message est invalide ou expiré.'
+  );
+  const [resolving, setResolving] = useState(draftIsValid);
 
   useEffect(() => {
-    if (loading) return;
-
-    if (!draft || typeof draft.recipient !== 'string' || typeof draft.message !== 'string' || !draft.message.trim() || typeof draft.nonce !== 'string') {
-      setError('Le brouillon de message est invalide ou expiré.');
-      setResolving(false);
-      return;
-    }
+    if (loading || !draftIsValid) return;
 
     if (!user || !token) {
       window.location.replace('/login?returnTo=%2Fchatgpt%2Fcompose');
@@ -77,7 +82,7 @@ export default function ChatGPTComposePage() {
     });
 
     return () => { cancelled = true; };
-  }, [draft, loading, user, token]);
+  }, [draft, draftIsValid, loading, user, token]);
 
   const handleSent = () => {
     window.history.replaceState({}, '', '/');
