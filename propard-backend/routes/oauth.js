@@ -21,7 +21,7 @@ const {
 
 const ISSUER = 'https://propard.site';
 const RESOURCE = 'https://propard.site/api/mcp';
-const SUPPORTED_SCOPES = ['profile.read', 'friends.read', 'groups.read', 'offline_access'];
+const SUPPORTED_SCOPES = ['profile.read', 'friends.read', 'groups.read', 'knowledge.read', 'offline_access'];
 const TOKEN_SERVICE = createOAuthTokenService({
   OAuthClient,
   OAuthAuthorizationCode,
