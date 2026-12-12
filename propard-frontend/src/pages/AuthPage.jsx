@@ -81,8 +81,10 @@ export default function AuthPage({ mode }) {
     setAcceptTerms(false);
     setAcceptPrivacy(false);
 
+    const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+    const suffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
     window.location.href =
-      newMode === 'login' ? '/login' : '/register';
+      (newMode === 'login' ? '/login' : '/register') + suffix;
   };
 
   const openHelp = kind => {
@@ -185,7 +187,17 @@ export default function AuthPage({ mode }) {
       // Cela permet de savoir quelle page afficher après une déconnexion.
       localStorage.setItem('propard_has_logged_in', 'true');
 
-      window.location.href = '/';
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {}
+      }
+      window.location.href = destination;
     } catch (err) {
       const requiresCaptcha = err.response?.data?.captchaRequired === true;
       if (requiresCaptcha) {
