@@ -88,9 +88,6 @@ public class PropardScreenCapturePlugin extends Plugin {
             return;
         }
         pendingCall = call;
-        Intent serviceIntent = new Intent(getContext(), PropardScreenCaptureService.class);
-        if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(serviceIntent);
-        else getContext().startService(serviceIntent);
         MediaProjectionManager manager = (MediaProjectionManager) getContext()
             .getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         startActivityForResult(call, manager.createScreenCaptureIntent(), "projectionResult");
@@ -109,6 +106,9 @@ public class PropardScreenCapturePlugin extends Plugin {
             return;
         }
         try {
+            Intent serviceIntent = new Intent(getContext(), PropardScreenCaptureService.class);
+            if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(serviceIntent);
+            else getContext().startService(serviceIntent);
             MediaProjectionManager manager = (MediaProjectionManager) getContext()
                 .getSystemService(Context.MEDIA_PROJECTION_SERVICE);
             projection = manager.getMediaProjection(result.getResultCode(), result.getData());
