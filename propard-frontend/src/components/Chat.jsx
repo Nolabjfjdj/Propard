@@ -31,7 +31,9 @@ export default function Chat({
   hideIp = false,
   onGrabStart,
   grabbedMessageId,
-  readReceiptsEnabled = true
+  readReceiptsEnabled = true,
+  initialDraft = null,
+  onInitialDraftSent
 }) {
   const [messages, setMessages] = useState([]);
   const reactionNotificationAudioRef = useRef(null);
@@ -777,8 +779,8 @@ export default function Chat({
     };
   }, []);
 
-  const sendMessage = async () => {
-    const plaintext = input.trim();
+  const sendMessage = async draftOverride => {
+    const plaintext = typeof draftOverride === 'string' ? draftOverride.trim() : input.trim();
 
     if (!plaintext) return;
 
@@ -808,15 +810,37 @@ export default function Chat({
       });
 
       setInput('');
+      return true;
     } catch (err) {
       console.error(err);
 
       setLoadError(
         'Impossible de chiffrer le message.'
       );
+      return false;
     }
   };
 
+  useEffect(() => {
+    if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey) return;
+
+    const sentKey = `propard_chatgpt_sent_${initialDraft.nonce}`;
+    if (sessionStorage.getItem(sentKey)) return;
+
+    sessionStorage.setItem(sentKey, 'pending');
+
+    const sendDraft = async () => {
+      const sent = await sendMessage(initialDraft.message);
+      if (sent) {
+        sessionStorage.removeItem('propard_chatgpt_pending_draft');
+        onInitialDraftSent?.();
+      } else {
+        sessionStorage.removeItem(sentKey);
+      }
+    };
+
+    sendDraft();
+  }, [initialDraft, sharedKey, sendMessage, onInitialDraftSent]);
 
   const scheduleMessage = async dueAt => {
     const plaintext = input.trim();
