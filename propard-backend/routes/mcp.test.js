@@ -19,6 +19,7 @@ test('MCP tools declare OAuth scopes and read-only behavior', () => {
     assert.equal(tool.annotations.destructiveHint, false);
     assert.equal(tool.inputSchema.additionalProperties, false);
     assert.ok(tool.outputSchema);
+    assert.equal(tool.outputSchema.type, 'object');
   }
 });
 
