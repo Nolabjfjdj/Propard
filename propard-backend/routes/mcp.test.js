@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const express = require('express');
 
 const mcpRouter = require('./mcp');
 
@@ -56,4 +57,74 @@ test('MCP authentication failures include the ChatGPT OAuth linking metadata', (
 
 test('MCP protocol version remains explicitly negotiated', () => {
   assert.equal(mcpRouter.MCP_PROTOCOL_VERSION, '2025-03-26');
+});
+
+test('MCP discovery is public and tool invocation triggers OAuth linking', async t => {
+  const app = express();
+  app.use(express.json());
+  app.use(mcpRouter);
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+
+  const address = server.address();
+  const url = `http://127.0.0.1:${address.port}/api/mcp`;
+  const baseHeaders = {
+    Accept: 'application/json, text/event-stream',
+    'Content-Type': 'application/json'
+  };
+
+  const initialized = await fetch(url, {
+    method: 'POST',
+    headers: baseHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: mcpRouter.MCP_PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: 'test-client', version: '1.0.0' }
+      }
+    })
+  });
+
+  assert.equal(initialized.status, 200);
+  assert.equal((await initialized.json()).result.protocolVersion, mcpRouter.MCP_PROTOCOL_VERSION);
+
+  const listed = await fetch(url, {
+    method: 'POST',
+    headers: {
+      ...baseHeaders,
+      'MCP-Protocol-Version': mcpRouter.MCP_PROTOCOL_VERSION
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+  });
+
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json()).result.tools.length, 3);
+
+  const called = await fetch(url, {
+    method: 'POST',
+    headers: {
+      ...baseHeaders,
+      'MCP-Protocol-Version': mcpRouter.MCP_PROTOCOL_VERSION
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'propard_get_my_profile', arguments: {} }
+    })
+  });
+
+  const callBody = await called.json();
+  assert.equal(called.status, 200);
+  assert.match(called.headers.get('www-authenticate'), /resource_metadata=/);
+  assert.equal(callBody.result.isError, true);
+  assert.match(
+    callBody.result._meta['mcp/www_authenticate'][0],
+    /error="invalid_token"/
+  );
 });
