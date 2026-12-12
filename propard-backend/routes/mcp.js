@@ -173,6 +173,74 @@ const tools = [
       securitySchemes: [{ type: 'oauth2', scopes: ['knowledge.read'] }]
     }
   }
+,
+  {
+    name: 'propard_list_friend_requests',
+    title: 'Lister mes demandes d’amitié',
+    description: 'List incoming pending friend requests for the authenticated user. Does not accept or decline requests. Requires friend_requests.read.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        requests: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              userId: { type: 'string' },
+              username: { type: 'string' },
+              displayName: { type: ['string', 'null'] },
+              profileBadge: { type: ['string', 'null'] },
+              createdAt: { type: ['string', 'null'] }
+            },
+            required: ['userId', 'username', 'displayName', 'profileBadge', 'createdAt'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['requests'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friend_requests.read'] }] }
+  },
+  {
+    name: 'propard_get_group_info',
+    title: 'Consulter les informations d’un groupe',
+    description: 'Read basic information and member names/roles for one group the authenticated user belongs to. Does not read messages or encryption keys. Requires groups.read.',
+    inputSchema: {
+      type: 'object',
+      properties: { groupId: { type: 'string', minLength: 1, maxLength: 64 } },
+      required: ['groupId'],
+      additionalProperties: false
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        groupId: { type: 'string' },
+        name: { type: 'string' },
+        memberCount: { type: 'integer', minimum: 0 },
+        myRole: { type: 'string' },
+        members: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              username: { type: 'string' },
+              displayName: { type: ['string', 'null'] },
+              role: { type: 'string' }
+            },
+            required: ['username', 'displayName', 'role'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['groupId', 'name', 'memberCount', 'myRole', 'members'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['groups.read'] }] }
+  }
 ];
 
 function rpcError(id, code, message) {
@@ -278,22 +346,89 @@ async function listGroups(userId) {
   return { groups: result };
 }
 
+async function listFriendRequests(userId) {
+  const owner = await User.findById(userId)
+    .select('friendRequests')
+    .populate('friendRequests.from', 'username displayName profileBadge')
+    .lean();
+  if (!owner) throw new Error('Compte introuvable.');
+
+  const requests = (Array.isArray(owner.friendRequests) ? owner.friendRequests : [])
+    .flatMap(request => {
+      const sender = request.from;
+      if (!sender || !sender.username) return [];
+      return [{
+        userId: sender._id.toString(),
+        username: sender.username,
+        displayName: sender.displayName || null,
+        profileBadge: sender.profileBadge || null,
+        createdAt: request.createdAt ? new Date(request.createdAt).toISOString() : null
+      }];
+    });
+
+  return { requests };
+}
+
+async function getGroupInfo(userId, groupId) {
+  if (typeof groupId !== 'string' || !mongoose.isValidObjectId(groupId)) {
+    throw Object.assign(new Error('Identifiant de groupe invalide.'), { code: 'invalid_arguments' });
+  }
+
+  const group = await Group.findOne({
+    _id: groupId,
+    'members.userId': userId
+  })
+    .select('name members.userId members.role')
+    .populate('members.userId', 'username displayName')
+    .lean();
+
+  if (!group) throw new Error('Groupe introuvable ou accès refusé.');
+
+  const members = (Array.isArray(group.members) ? group.members : [])
+    .flatMap(member => {
+      const user = member.userId;
+      if (!user || !user.username) return [];
+      return [{
+        username: user.username,
+        displayName: user.displayName || null,
+        role: member.role || 'member'
+      }];
+    });
+  const myMembership = (group.members || []).find(member =>
+    (member.userId?._id || member.userId)?.toString() === userId.toString()
+  );
+
+  return {
+    groupId: group._id.toString(),
+    name: group.name,
+    memberCount: members.length,
+    myRole: myMembership?.role || 'member',
+    members
+  };
+}
+
 async function callTool(name, args, principal) {
   const definition = tools.find(tool => tool.name === name);
   if (!definition) throw Object.assign(new Error('Outil inconnu.'), { code: 'unknown_tool' });
-  if (name === 'propard_get_code_info') {
-    if (
-      !args ||
-      typeof args !== 'object' ||
-      Array.isArray(args) ||
-      Object.keys(args).some(key => !['scope', 'query'].includes(key)) ||
-      !Object.prototype.hasOwnProperty.call(args, 'scope') ||
-      !Object.prototype.hasOwnProperty.call(args, 'query')
-    ) {
-      throw Object.assign(new Error('Arguments invalides.'), { code: 'invalid_arguments' });
-    }
-  } else if (!hasOnlyEmptyArguments(args)) {
-    throw Object.assign(new Error('Cet outil ne prend aucun argument.'), { code: 'invalid_arguments' });
+  const argumentKeys = name === 'propard_get_code_info'
+    ? ['scope', 'query']
+    : name === 'propard_get_group_info'
+      ? ['groupId']
+      : [];
+  const requiredArguments = name === 'propard_get_code_info'
+    ? ['scope', 'query']
+    : name === 'propard_get_group_info'
+      ? ['groupId']
+      : [];
+  if (
+    !args ||
+    typeof args !== 'object' ||
+    Array.isArray(args) ||
+    Object.keys(args).some(key => !argumentKeys.includes(key)) ||
+    requiredArguments.some(key => !Object.prototype.hasOwnProperty.call(args, key)) ||
+    (argumentKeys.length === 0 && !hasOnlyEmptyArguments(args))
+  ) {
+    throw Object.assign(new Error('Arguments invalides.'), { code: 'invalid_arguments' });
   }
 
   if (name === 'propard_get_my_profile') {
@@ -315,6 +450,20 @@ async function callTool(name, args, principal) {
       throw Object.assign(new Error('Le scope groups.read doit être autorisé.'), { code: 'missing_scope', scope: 'groups.read' });
     }
     return listGroups(principal.userId);
+  }
+
+  if (name === 'propard_list_friend_requests') {
+    if (!principal.scopes.includes('friend_requests.read')) {
+      throw Object.assign(new Error('Le scope friend_requests.read doit être autorisé.'), { code: 'missing_scope', scope: 'friend_requests.read' });
+    }
+    return listFriendRequests(principal.userId);
+  }
+
+  if (name === 'propard_get_group_info') {
+    if (!principal.scopes.includes('groups.read')) {
+      throw Object.assign(new Error('Le scope groups.read doit être autorisé.'), { code: 'missing_scope', scope: 'groups.read' });
+    }
+    return getGroupInfo(principal.userId, args.groupId);
   }
 
   if (name === 'propard_get_code_info') {
@@ -380,7 +529,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'Propard', version: '1.0.0' },
-        instructions: 'Propard exposes read-only profile, friend-list, group-list, and public source-code knowledge tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and private staff or security records are never available through this server.'
+        instructions: 'Propard exposes read-only profile, friend-list, incoming friend-request, group-list, group-detail, and public source-code knowledge tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and private staff or security records are never available through this server.'
       }
     });
   }
@@ -408,7 +557,11 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
           ? 'groups.read'
           : name === 'propard_get_code_info'
             ? 'knowledge.read'
-            : null;
+            : name === 'propard_list_friend_requests'
+              ? 'friend_requests.read'
+              : name === 'propard_get_group_info'
+                ? 'groups.read'
+                : null;
 
     if (!requiredScope) {
       return res.json({
