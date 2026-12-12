@@ -36,9 +36,11 @@ La connexion personnalisée d'un serveur MCP se configure dans ChatGPT sur le We
 6. Créer le plugin, vérifier les outils découverts, puis l'installer.
 7. Dans une conversation Work, sélectionner **Propard** avec `@` et demander une action de lecture.
 
-La connexion personnalisée MCP n'est pas disponible dans l'application mobile. Les règles d'accès actuelles de ChatGPT réservent la création de connexions MCP personnalisées aux espaces Business (administrateurs/propriétaires) et Enterprise/Edu (selon les permissions de l'espace). Un compte Free personnel ne peut donc pas créer directement cette connexion personnalisée. L'annuaire public des plugins est consultable sur tous les forfaits, mais les extensions de plugins ne sont pas disponibles sur Free et Go : la fiche publique pourrait être visible sans que les outils MCP soient utilisables sur ces forfaits.
+La connexion personnalisée MCP n'est pas disponible dans l'application mobile. Les règles d'accès actuelles de ChatGPT réservent la création de connexions MCP personnalisées aux espaces Business (administrateurs/propriétaires) et Enterprise/Edu (selon les permissions de l'espace). Un compte Free personnel ne peut donc pas créer directement cette connexion personnalisée. Une fiche publiée dans le répertoire public est une autre voie, mais sa disponibilité et son utilisation dépendent du forfait, de la région, de l'espace de travail, du rôle et de l'interface ChatGPT. Il faudra vérifier l'éligibilité du compte au moment de la publication.
 
 ## Publication publique dans le répertoire ChatGPT
+
+Après publication, l'utilisateur final n'a plus à saisir manuellement l'URL MCP : il recherche **Propard** dans le répertoire, installe la fiche, puis connecte son compte Propard via OAuth et choisit les autorisations demandées.
 
 Rendre `https://propard.site/api/mcp` accessible publiquement ne publie pas automatiquement une fiche dans le répertoire ChatGPT.
 
@@ -53,7 +55,7 @@ Pour une distribution publique :
 7. Envoyer le package ZIP depuis le portail de soumission, puis compléter le nom, le logo, la description, l'entreprise, les URLs de confidentialité et de CGU, les informations sur les outils MCP, les prompts/résultats de test et les informations de localisation.
 8. Corriger les résultats des contrôles automatiques, attendre la revue, puis choisir de publier après approbation.
 
-Une fois approuvée et publiée, la fiche peut être découverte dans le répertoire des plugins pris en charge par ChatGPT et Codex. L'approbation n'est pas automatique.
+Une fois approuvée et publiée, la fiche est ajoutée au répertoire universel partagé entre ChatGPT et Codex. Sa présence sur les pages principales du répertoire n'est pas garantie : OpenAI réserve cette mise en avant à certaines fiches. L'approbation n'est pas automatique.
 
 Le dépôt contient aussi les scénarios de revue à préparer. La publication publique exige que le serveur soit réellement accessible en HTTPS et que l'équipe de revue puisse terminer l'autorisation OAuth avec le compte de démonstration. La revue vérifie notamment que les outils ne retournent pas d'identifiants internes ou de données personnelles inutiles.
 
