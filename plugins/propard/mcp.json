@@ -7,7 +7,7 @@
       "extensions": {
         "com.openai": {
           "auth": {
-            "type": "oauth",
+            "type": "mixed",
             "authorizationUrl": "https://propard.site/oauth/authorize",
             "tokenUrl": "https://propard.site/oauth/token",
             "registrationUrl": "https://propard.site/oauth/register",
