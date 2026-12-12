@@ -36,19 +36,19 @@ const mcpLimiter = createRateLimiter({
 const tools = [
   {
     name: 'propard_get_my_profile',
-    description: 'Use this to read the authenticated Propard user’s public profile. Requires profile.read. Returns only username, display name, status message, profile badge, and account creation date.',
+    description: 'Use this to read the authenticated Propard user’s public profile. Requires profile.read. Returns only username, display name, status message, and profile badge.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   },
   {
     name: 'propard_list_friends',
-    description: 'Use this to list the authenticated Propard user’s friends. Requires friends.read. Returns only friend IDs, usernames, display names, nicknames, and profile badges.',
+    description: 'Use this to list the authenticated Propard user’s friends. Requires friends.read. Returns only usernames, display names, nicknames, and profile badges.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   },
   {
     name: 'propard_list_groups',
-    description: 'Use this to list groups the authenticated Propard user belongs to. Requires groups.read. Returns group names, creation and activity dates, member counts, and the user’s role.',
+    description: 'Use this to list groups the authenticated Propard user belongs to. Requires groups.read. Returns only group names, member counts, and the user’s role.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
   }
@@ -77,18 +77,16 @@ function hasOnlyEmptyArguments(args) {
 
 async function getMyProfile(userId) {
   const user = await User.findById(userId)
-    .select('username displayName statusMessage profileBadge createdAt')
+    .select('username displayName statusMessage profileBadge')
     .lean();
 
   if (!user) throw new Error('Profil introuvable.');
 
   return {
-    id: user._id.toString(),
     username: user.username,
     displayName: user.displayName || null,
     statusMessage: user.statusMessage || null,
-    profileBadge: user.profileBadge || null,
-    createdAt: user.createdAt || null
+    profileBadge: user.profileBadge || null
   };
 }
 
@@ -115,7 +113,6 @@ async function listFriends(userId) {
     if (!friend) return [];
 
     return [{
-      id,
       username: friend.username,
       displayName: friend.displayName || null,
       nickname: entry.nickname || null,
@@ -126,7 +123,7 @@ async function listFriends(userId) {
 
 async function listGroups(userId) {
   const groups = await Group.find({ 'members.userId': userId })
-    .select('name createdAt lastMessageAt members.userId members.role')
+    .select('name members.userId members.role')
     .lean();
 
   return groups.map(group => {
@@ -134,10 +131,7 @@ async function listGroups(userId) {
     const membership = members.find(member => member.userId?.toString() === userId);
 
     return {
-      id: group._id.toString(),
       name: group.name,
-      createdAt: group.createdAt || null,
-      lastMessageAt: group.lastMessageAt || null,
       memberCount: members.length,
       myRole: membership?.role || 'member'
     };
