@@ -195,7 +195,9 @@ export default function AuthPage({ mode }) {
           if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
             destination = parsed.pathname + parsed.search;
           }
-        } catch {}
+        } catch {
+          destination = '/';
+        }
       }
       window.location.href = destination;
     } catch (err) {
@@ -253,7 +255,9 @@ export default function AuthPage({ mode }) {
           if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
             destination = parsed.pathname + parsed.search;
           }
-        } catch {}
+        } catch {
+          destination = '/';
+        }
       }
       window.location.href = destination;
     } catch (err) {
