@@ -18,7 +18,8 @@
             "defaultScopes": [
               "profile.read",
               "friends.read",
-              "groups.read"
+              "groups.read",
+              "offline_access"
             ]
           }
         }
