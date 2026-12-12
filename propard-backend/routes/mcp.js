@@ -59,7 +59,7 @@ function bearerToken(req) {
 function sendAuthChallenge(res) {
   res.setHeader(
     'WWW-Authenticate',
-    'Bearer resource_metadata="https://propard.site/.well-known/oauth-protected-resource", scope="profile.read friends.read groups.read"'
+    'Bearer resource_metadata="https://propard.site/.well-known/oauth-protected-resource/api/mcp", scope="profile.read friends.read groups.read"'
   );
 }
 
