@@ -185,7 +185,7 @@ async function listFriends(userId) {
     .map(entry => entry.userId?.toString())
     .filter(Boolean);
 
-  if (!ids.length) return [];
+  if (!ids.length) return { friends: [] };
 
   const users = await User.find({ _id: { $in: ids } })
     .select('username displayName profileBadge')
