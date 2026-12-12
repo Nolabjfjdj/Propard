@@ -100,7 +100,7 @@ router.get('/.well-known/oauth-authorization-server', (req, res) => {
   });
 });
 
-router.get('/.well-known/oauth-protected-resource', (req, res) => {
+router.get('/.well-known/oauth-protected-resource/api/mcp', (req, res) => {
   noStore(res);
   res.json({
     resource: RESOURCE,
