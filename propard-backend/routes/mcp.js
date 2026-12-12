@@ -1,0 +1,279 @@
+const express = require('express');
+const router = express.Router();
+
+const User = require('../models/User');
+const Group = require('../models/Group');
+const OAuthAccessToken = require('../models/OAuthAccessToken');
+const OAuthRefreshToken = require('../models/OAuthRefreshToken');
+const OAuthClient = require('../models/OAuthClient');
+
+const { createOAuthResourceService, MCP_AUDIENCE } = require('../services/oauthResourceService');
+const { createRateLimiter } = require('../middleware/rateLimit');
+const { getClientIp } = require('../utils/clientIp');
+
+const resourceService = createOAuthResourceService({
+  OAuthAccessToken,
+  OAuthRefreshToken,
+  OAuthClient,
+  User
+});
+
+const mcpLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 180,
+  keyFn: req => `mcp:${getClientIp(req) || 'unknown'}`,
+  message: 'Trop de requêtes MCP.'
+});
+
+const tools = [
+  {
+    name: 'propard_get_my_profile',
+    description: 'Use this to read the authenticated Propard user’s public profile. Requires profile.read. Returns only username, display name, status message, profile badge, and account creation date.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    name: 'propard_list_friends',
+    description: 'Use this to list the authenticated Propard user’s friends. Requires friends.read. Returns only friend IDs, usernames, display names, nicknames, and profile badges.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  },
+  {
+    name: 'propard_list_groups',
+    description: 'Use this to list groups the authenticated Propard user belongs to. Requires groups.read. Returns group names, creation and activity dates, member counts, and the user’s role.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+  }
+];
+
+function rpcError(id, code, message) {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}
+
+function bearerToken(req) {
+  const value = req.get('authorization') || '';
+  const match = /^Bearer\s+([^\s]+)$/i.exec(value);
+  return match ? match[1] : null;
+}
+
+function sendAuthChallenge(res) {
+  res.setHeader(
+    'WWW-Authenticate',
+    'Bearer resource_metadata="https://propard.site/.well-known/oauth-protected-resource", scope="profile.read friends.read groups.read"'
+  );
+}
+
+function hasOnlyEmptyArguments(args) {
+  return args && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).length === 0;
+}
+
+async function getMyProfile(userId) {
+  const user = await User.findById(userId)
+    .select('username displayName statusMessage profileBadge createdAt')
+    .lean();
+
+  if (!user) throw new Error('Profil introuvable.');
+
+  return {
+    id: user._id.toString(),
+    username: user.username,
+    displayName: user.displayName || null,
+    statusMessage: user.statusMessage || null,
+    profileBadge: user.profileBadge || null,
+    createdAt: user.createdAt || null
+  };
+}
+
+async function listFriends(userId) {
+  const owner = await User.findById(userId).select('friends').lean();
+  if (!owner) throw new Error('Compte introuvable.');
+
+  const friendEntries = Array.isArray(owner.friends) ? owner.friends : [];
+  const ids = friendEntries
+    .map(entry => entry.userId?.toString())
+    .filter(Boolean);
+
+  if (!ids.length) return [];
+
+  const users = await User.find({ _id: { $in: ids } })
+    .select('username displayName profileBadge')
+    .lean();
+
+  const byId = new Map(users.map(user => [user._id.toString(), user]));
+
+  return friendEntries.flatMap(entry => {
+    const id = entry.userId?.toString();
+    const friend = id ? byId.get(id) : null;
+    if (!friend) return [];
+
+    return [{
+      id,
+      username: friend.username,
+      displayName: friend.displayName || null,
+      nickname: entry.nickname || null,
+      profileBadge: friend.profileBadge || null
+    }];
+  });
+}
+
+async function listGroups(userId) {
+  const groups = await Group.find({ 'members.userId': userId })
+    .select('name createdAt lastMessageAt members.userId members.role')
+    .lean();
+
+  return groups.map(group => {
+    const members = Array.isArray(group.members) ? group.members : [];
+    const membership = members.find(member => member.userId?.toString() === userId);
+
+    return {
+      id: group._id.toString(),
+      name: group.name,
+      createdAt: group.createdAt || null,
+      lastMessageAt: group.lastMessageAt || null,
+      memberCount: members.length,
+      myRole: membership?.role || 'member'
+    };
+  });
+}
+
+async function callTool(name, args, principal) {
+  const definition = tools.find(tool => tool.name === name);
+  if (!definition) throw Object.assign(new Error('Outil inconnu.'), { code: 'unknown_tool' });
+  if (!hasOnlyEmptyArguments(args)) {
+    throw Object.assign(new Error('Cet outil ne prend aucun argument.'), { code: 'invalid_arguments' });
+  }
+
+  if (name === 'propard_get_my_profile') {
+    if (!principal.scopes.includes('profile.read')) {
+      throw Object.assign(new Error('Le scope profile.read n’a pas été accordé.'), { code: 'missing_scope' });
+    }
+    return getMyProfile(principal.userId);
+  }
+
+  if (name === 'propard_list_friends') {
+    if (!principal.scopes.includes('friends.read')) {
+      throw Object.assign(new Error('Le scope friends.read n’a pas été accordé.'), { code: 'missing_scope' });
+    }
+    return listFriends(principal.userId);
+  }
+
+  if (name === 'propard_list_groups') {
+    if (!principal.scopes.includes('groups.read')) {
+      throw Object.assign(new Error('Le scope groups.read n’a pas été accordé.'), { code: 'missing_scope' });
+    }
+    return listGroups(principal.userId);
+  }
+
+  throw Object.assign(new Error('Outil indisponible.'), { code: 'unknown_tool' });
+}
+
+router.post('/api/mcp', mcpLimiter, async (req, res) => {
+  const payload = req.body;
+  const id = payload && Object.prototype.hasOwnProperty.call(payload, 'id')
+    ? payload.id
+    : null;
+
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    Array.isArray(payload) ||
+    payload.jsonrpc !== '2.0' ||
+    typeof payload.method !== 'string'
+  ) {
+    return res.status(400).json(rpcError(id, -32600, 'Invalid Request'));
+  }
+
+  const accept = req.get('accept') || '';
+  if (!accept.includes('application/json') && !accept.includes('text/event-stream') && accept !== '*/*') {
+    return res.status(406).json(rpcError(id, -32000, 'Not Acceptable'));
+  }
+
+  const token = bearerToken(req);
+  if (!token) {
+    sendAuthChallenge(res);
+    return res.status(401).json(rpcError(id, -32001, 'Authentication required'));
+  }
+
+  let principal;
+  try {
+    principal = await resourceService.authenticateAccessToken(token);
+  } catch (error) {
+    console.error('MCP token validation failed:', error.message);
+    return res.status(503).json(rpcError(id, -32603, 'Authentication service unavailable'));
+  }
+
+  if (!principal) {
+    sendAuthChallenge(res);
+    return res.status(401).json(rpcError(id, -32001, 'Invalid or expired access token'));
+  }
+
+  if (payload.method.startsWith('notifications/')) {
+    return res.status(202).end();
+  }
+
+  if (payload.method === 'initialize') {
+    return res.json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2025-03-26',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'Propard', version: '1.0.0' },
+        instructions: 'Propard exposes read-only profile, friend-list, and group-list tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and staff or security records are never available through this server.'
+      }
+    });
+  }
+
+  if (payload.method === 'ping') {
+    return res.json({ jsonrpc: '2.0', id, result: {} });
+  }
+
+  if (payload.method === 'tools/list') {
+    return res.json({
+      jsonrpc: '2.0',
+      id,
+      result: { tools }
+    });
+  }
+
+  if (payload.method === 'tools/call') {
+    const name = payload.params?.name;
+    const args = payload.params?.arguments ?? {};
+
+    try {
+      const result = await callTool(name, args, principal);
+      return res.json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(result) }],
+          structuredContent: result,
+          isError: false
+        }
+      });
+    } catch (error) {
+      return res.json({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: error.message || 'Erreur pendant l’exécution de l’outil.' }],
+          isError: true
+        }
+      });
+    }
+  }
+
+  return res.status(200).json(rpcError(id, -32601, 'Method not found'));
+});
+
+router.get('/api/mcp', (req, res) => {
+  res.setHeader('Allow', 'POST');
+  return res.status(405).json({ error: 'Method Not Allowed' });
+});
+
+router.delete('/api/mcp', (req, res) => {
+  res.setHeader('Allow', 'POST');
+  return res.status(405).json({ error: 'Method Not Allowed' });
+});
+
+module.exports = router;
