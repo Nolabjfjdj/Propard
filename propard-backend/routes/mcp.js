@@ -11,6 +11,7 @@ const { createOAuthResourceService } = require('../services/oauthResourceService
 const { hashOpaqueToken } = require('../services/oauthCrypto');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
+const { getPropardCodeInfo, SCOPES } = require('../services/propardKnowledge');
 
 const MCP_PROTOCOL_VERSION = '2025-03-26';
 const RESOURCE_METADATA_URL = 'https://propard.site/.well-known/oauth-protected-resource/api/mcp';
@@ -121,6 +122,55 @@ const tools = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
       securitySchemes: [{ type: 'oauth2', scopes: ['groups.read'] }]
+    }
+  },
+  {
+    name: 'propard_get_code_info',
+    title: 'Comprendre le fonctionnement de Propard',
+    description: 'Read relevant excerpts from the public Propard source code and recent public changes to explain how a feature works. Does not access private user data. Requires knowledge.read.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scope: {
+          type: 'string',
+          enum: ['overview', 'ai', 'authentication', 'friends', 'groups', 'files', 'calls', 'notifications', 'staff', 'encryption', 'recent_changes']
+        },
+        query: { type: 'string', minLength: 1, maxLength: 600 }
+      },
+      required: ['scope', 'query'],
+      additionalProperties: false
+    },
+    outputSchema: {
+      type: 'object',
+      properties: {
+        repository: { type: 'string' },
+        branch: { type: 'string' },
+        scope: { type: 'string' },
+        retrievedAt: { type: 'string' },
+        source: { type: 'string' },
+        commits: { type: 'array', items: { type: 'object' } },
+        files: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              path: { type: 'string' },
+              url: { type: 'string' },
+              excerpted: { type: 'boolean' },
+              matchedTerms: { type: 'array', items: { type: 'string' } },
+              content: { type: 'string' }
+            },
+            required: ['path', 'url', 'excerpted', 'matchedTerms', 'content'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['repository', 'branch'],
+      additionalProperties: true
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    _meta: {
+      securitySchemes: [{ type: 'oauth2', scopes: ['knowledge.read'] }]
     }
   }
 ];
@@ -256,6 +306,24 @@ async function callTool(name, args, principal) {
     return listGroups(principal.userId);
   }
 
+  if (name === 'propard_get_code_info') {
+    if (!principal.scopes.includes('knowledge.read')) {
+      throw Object.assign(new Error('Le scope knowledge.read doit être autorisé.'), { code: 'missing_scope', scope: 'knowledge.read' });
+    }
+    const scope = args?.scope;
+    const query = args?.query;
+    const allowedScopes = new Set([...Object.keys(SCOPES), 'recent_changes']);
+    if (
+      !allowedScopes.has(scope) ||
+      typeof query !== 'string' ||
+      !query.trim() ||
+      query.length > 600
+    ) {
+      throw Object.assign(new Error('Le périmètre ou la recherche est invalide.'), { code: 'invalid_arguments' });
+    }
+    return getPropardCodeInfo({ scope, query: query.trim() });
+  }
+
   throw Object.assign(new Error('Outil indisponible.'), { code: 'unknown_tool' });
 }
 
@@ -301,7 +369,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'Propard', version: '1.0.0' },
-        instructions: 'Propard exposes read-only profile, friend-list, and group-list tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and staff or security records are never available through this server.'
+        instructions: 'Propard exposes read-only profile, friend-list, group-list, and public source-code knowledge tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and private staff or security records are never available through this server.'
       }
     });
   }
@@ -327,7 +395,9 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
         ? 'friends.read'
         : name === 'propard_list_groups'
           ? 'groups.read'
-          : null;
+          : name === 'propard_get_code_info'
+            ? 'knowledge.read'
+            : null;
 
     if (!requiredScope) {
       return res.json({
