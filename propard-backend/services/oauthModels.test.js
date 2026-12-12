@@ -15,6 +15,7 @@ test('OAuth client model restricts public-client registration capabilities', () 
   assert.equal(schema.path('responseTypes').doValidateSync(['code']), undefined);
   assert.ok(schema.path('responseTypes').doValidateSync(['token']));
   assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'friends.read']), undefined);
+  assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'offline_access']), undefined);
   assert.ok(schema.path('scopes').doValidateSync(['profile.read', 'messages.read']));
   assert.equal(schema.path('clientId').options.unique, true);
 });
