@@ -374,3 +374,6 @@ router.delete('/api/mcp', (req, res) => {
 });
 
 module.exports = router;
+module.exports.tools = tools;
+module.exports.toolAuthError = toolAuthError;
+module.exports.MCP_PROTOCOL_VERSION = MCP_PROTOCOL_VERSION;
