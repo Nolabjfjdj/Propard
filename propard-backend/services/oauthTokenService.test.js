@@ -78,7 +78,7 @@ function createHarness() {
 
 test('parses OAuth scope strings separated by spaces, tabs, and newlines', () => {
   assert.deepEqual(
-    parseScopeString('profile.read friends.read\\tgroups.read\\noffline_access'),
+    parseScopeString('profile.read friends.read\tgroups.read\noffline_access'),
     ['profile.read', 'friends.read', 'groups.read', 'offline_access']
   );
   assert.deepEqual(parseScopeString('  profile.read   groups.read  '), ['profile.read', 'groups.read']);
