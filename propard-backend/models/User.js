@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema({
   largeFileUploadStreak:{type:Number,default:0,min:0,max:3},
   largeFileUploadBlockedUntil:{type:Date,default:null},
   fileUploadEvents:{type:[{fileId:{type:mongoose.Schema.Types.ObjectId,required:true},size:{type:Number,required:true,min:1},completedAt:{type:Date,required:true}}],default:[],select:false},
+  fileStorageLockId:{type:String,default:null,select:false},
+  fileStorageLockUntil:{type:Date,default:null,select:false},
   revokedSessions:{type:[{jti:{type:String,required:true},expiresAt:{type:Date,required:true}}],default:[],select:false},
   activeSessions:{type:[{jti:{type:String,required:true},createdAt:{type:Date,default:Date.now},expiresAt:{type:Date,required:true},userAgent:{type:String,default:null,maxlength:300}}],default:[],select:false},
   securityEvents:{type:[{eventType:{type:String,enum:['registration','password_login','passkey_login','recovery_code_login'],required:true},createdAt:{type:Date,default:Date.now},userAgent:{type:String,default:null,maxlength:300}}],default:[],select:false},
