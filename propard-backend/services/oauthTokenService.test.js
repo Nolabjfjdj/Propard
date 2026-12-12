@@ -57,6 +57,7 @@ function createHarness() {
     OAuthClient: createMemoryModel([{
       clientId: 'chatgpt-client',
       disabledAt: null,
+      grantTypes: ['authorization_code', 'refresh_token'],
       redirectUris: ['https://chatgpt.com/callback']
     }]),
     OAuthAuthorizationCode: createMemoryModel(),
