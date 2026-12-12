@@ -9,6 +9,9 @@ function matches(record, filter) {
     if (expected && typeof expected === 'object' && expected.$gt) {
       return actual != null && new Date(actual) > expected.$gt;
     }
+    if (expected && typeof expected === 'object' && Object.hasOwn(expected, '$ne')) {
+      return actual !== expected.$ne;
+    }
     return actual === expected;
   });
 }
@@ -181,4 +184,37 @@ test('rotates refresh tokens and revokes the family if an old token is reused', 
   assert.ok(models.OAuthRefreshToken.records.every(record => record.revokedAt instanceof Date), JSON.stringify(models.OAuthRefreshToken.records.map(record => ({ familyId: record.familyId, usedAt: record.usedAt, revokedAt: record.revokedAt }))));
   assert.ok(models.OAuthAccessToken.records.every(record => record.revokedAt instanceof Date));
   assert.equal(models.OAuthAccessToken.records[0].familyId, familyId);
+});
+
+test('refuses refresh rotation when another token has already revoked the family', async () => {
+  const { now, models, service } = createHarness();
+  const refreshToken = 'active-refresh-token';
+  models.OAuthRefreshToken.records.push({
+    tokenHash: hashOpaqueToken(refreshToken),
+    familyId: 'refresh-family-revoked',
+    userId: 'user-1',
+    clientId: 'chatgpt-client',
+    audience: 'https://propard.site/api/mcp',
+    scopes: ['profile.read'],
+    expiresAt: new Date(now.getTime() + 86400000),
+    usedAt: null,
+    revokedAt: null
+  });
+  models.OAuthRefreshToken.records.push({
+    tokenHash: hashOpaqueToken('previous-revoked-token'),
+    familyId: 'refresh-family-revoked',
+    userId: 'user-1',
+    clientId: 'chatgpt-client',
+    audience: 'https://propard.site/api/mcp',
+    scopes: ['profile.read'],
+    expiresAt: new Date(now.getTime() + 86400000),
+    usedAt: new Date(now.getTime() - 1000),
+    revokedAt: new Date(now.getTime() - 500)
+  });
+
+  await assert.rejects(
+    service.rotateRefreshToken({ refreshToken, clientId: 'chatgpt-client' }),
+    error => error.oauthCode === 'invalid_grant'
+  );
+  assert.equal(models.OAuthAccessToken.records.length, 0);
 });
