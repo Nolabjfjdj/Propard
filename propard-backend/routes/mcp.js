@@ -68,8 +68,11 @@ const tools = [
     description: 'List the authenticated Propard user’s friends. Requires friends.read. Returns only usernames, display names, nicknames, and profile badges.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     outputSchema: {
-      type: 'array',
-      items: {
+      type: 'object',
+      properties: {
+        friends: {
+          type: 'array',
+          items: {
         type: 'object',
         properties: {
           username: { type: 'string' },
@@ -79,7 +82,11 @@ const tools = [
         },
         required: ['username', 'displayName', 'nickname', 'profileBadge'],
         additionalProperties: false
-      }
+          }
+        }
+      },
+      required: ['friends'],
+      additionalProperties: false
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
@@ -92,8 +99,11 @@ const tools = [
     description: 'List groups the authenticated Propard user belongs to. Requires groups.read. Returns only group names, member counts, and the user’s role.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     outputSchema: {
-      type: 'array',
-      items: {
+      type: 'object',
+      properties: {
+        groups: {
+          type: 'array',
+          items: {
         type: 'object',
         properties: {
           name: { type: 'string' },
@@ -102,7 +112,11 @@ const tools = [
         },
         required: ['name', 'memberCount', 'myRole'],
         additionalProperties: false
-      }
+          }
+        }
+      },
+      required: ['groups'],
+      additionalProperties: false
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: {
@@ -179,7 +193,7 @@ async function listFriends(userId) {
 
   const byId = new Map(users.map(user => [user._id.toString(), user]));
 
-  return friendEntries.flatMap(entry => {
+  const friends = friendEntries.flatMap(entry => {
     const id = entry.userId?.toString();
     const friend = id ? byId.get(id) : null;
     if (!friend) return [];
@@ -191,6 +205,8 @@ async function listFriends(userId) {
       profileBadge: friend.profileBadge || null
     }];
   });
+
+  return { friends };
 }
 
 async function listGroups(userId) {
@@ -198,7 +214,7 @@ async function listGroups(userId) {
     .select('name members.userId members.role')
     .lean();
 
-  return groups.map(group => {
+  const result = groups.map(group => {
     const members = Array.isArray(group.members) ? group.members : [];
     const membership = members.find(member => member.userId?.toString() === userId);
 
@@ -208,6 +224,8 @@ async function listGroups(userId) {
       myRole: membership?.role || 'member'
     };
   });
+
+  return { groups: result };
 }
 
 async function callTool(name, args, principal) {
