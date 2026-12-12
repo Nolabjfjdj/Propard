@@ -8,6 +8,7 @@ const path=require('path');
 const {randomUUID}=require('crypto');
 const {createCallStateManager}=require('./services/callState');
 const {createSocketRateLimiter}=require('./services/socketRateLimit');
+const { hasActiveSession } = require('./services/sessionValidation');
 const {
   disconnectUserSessionSockets: disconnectSessionSockets,
   scheduleSocketSessionExpiry
@@ -634,10 +635,11 @@ io.use(async(socket,next)=>{
       : 0;
 
     const authenticatedUser=await User.findById(decoded.id)
-      .select('_id sessionVersion bannedAt +revokedSessions');
+      .select('_id sessionVersion bannedAt +revokedSessions +activeSessions');
 
     if(
       !authenticatedUser ||
+      !hasActiveSession(authenticatedUser.activeSessions, decoded.jti) ||
       authenticatedUser.bannedAt ||
       authenticatedUser.sessionVersion!==tokenSessionVersion ||
       (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti))
