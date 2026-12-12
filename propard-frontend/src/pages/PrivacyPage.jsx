@@ -5,7 +5,7 @@ export default function PrivacyPage() {
         <a href="/help" style={styles.back}>← Retour</a>
 
         <h1 style={styles.title}>Politique de Confidentialité</h1>
-        <p style={styles.date}>En vigueur depuis le 15 novembre 2026</p>
+        <p style={styles.date}>En vigueur depuis le 12 décembre 2026</p>
 
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Responsable du traitement</h2>
@@ -963,7 +963,67 @@ export default function PrivacyPage() {
         </div>
 
         <div style={styles.section}>
-          <h2 style={styles.sectionTitle}>17. Contact</h2>
+          <h2 style={styles.sectionTitle}>17. Intégration MCP et connexion à ChatGPT</h2>
+
+          <p style={styles.text}>
+            Propard peut être connecté à un client compatible avec le Model Context
+            Protocol (MCP), notamment ChatGPT, lorsque l'utilisateur choisit cette
+            connexion et autorise explicitement les accès demandés depuis l'écran
+            de consentement Propard. Les outils MCP actuellement prévus sont en
+            lecture seule et ne fonctionnent qu'avec les autorisations accordées.
+          </p>
+
+          <p style={styles.text}>
+            Selon les autorisations accordées, les données susceptibles d'être
+            transmises au client connecté sont limitées aux informations suivantes :
+            les informations publiques du profil (pseudo, nom affiché, statut,
+            badge et date de création), les informations de la liste d'amis
+            (identifiants, pseudos, noms affichés, surnoms et badges), ainsi que
+            les informations de groupe (nom, dates, nombre de membres et rôle de
+            l'utilisateur dans le groupe).
+          </p>
+
+          <p style={styles.text}>
+            Ces informations sont transmises au client MCP à la suite d'une
+            demande effectuée dans ce client. Elles peuvent ensuite être traitées
+            par le fournisseur de ce client, notamment OpenAI lorsque ChatGPT est
+            utilisé, conformément à ses propres conditions et règles de
+            confidentialité. Propard ne détermine pas les durées de conservation,
+            les lieux de traitement ou les paramètres de compte appliqués par
+            ce fournisseur.
+          </p>
+
+          <p style={styles.text}>
+            Les outils MCP de Propard ne donnent pas accès aux messages privés,
+            aux messages de groupe, aux fichiers, aux clés privées E2EE, aux
+            sauvegardes de clés, aux mots de passe, aux codes de récupération,
+            aux sessions, aux journaux de sécurité ou aux données internes de
+            modération. Les messages chiffrés ne sont pas déchiffrés par le
+            serveur MCP.
+          </p>
+
+          <p style={styles.text}>
+            Pour sécuriser cette connexion, Propard conserve des informations
+            techniques OAuth telles que les métadonnées du client, les URI de
+            redirection, les autorisations demandées, les dates d'expiration et
+            de révocation, ainsi que les empreintes cryptographiques des codes
+            et jetons. Les jetons d'accès et de renouvellement sont stockés sous
+            forme hachée et non sous leur valeur brute. Les codes d'autorisation
+            expirent après cinq minutes, les demandes de consentement après dix
+            minutes, les jetons d'accès après une heure et les jetons de
+            renouvellement après trente jours, sauf révocation anticipée.
+          </p>
+
+          <p style={styles.text}>
+            L'utilisateur peut refuser la connexion ou les autorisations
+            proposées. Il peut également retirer la connexion depuis l'interface
+            du client lorsqu'une fonction de déconnexion ou de révocation est
+            disponible. L'API Propard prend en charge la révocation des jetons.
+          </p>
+        </div>
+
+        <div style={styles.section}>
+          <h2 style={styles.sectionTitle}>18. Contact</h2>
 
           <p style={styles.text}>
             Pour toute question concernant cette politique, le traitement de vos
