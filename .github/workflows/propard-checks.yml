@@ -1,3 +1,4 @@
+# Validation rerun after the Mongoose security dependency repair.
 name: Propard final account lifecycle checks
 
 on:
