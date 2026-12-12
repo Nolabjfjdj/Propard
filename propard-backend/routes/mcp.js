@@ -41,6 +41,28 @@ const mcpLimiter = createRateLimiter({
   message: 'Trop de requêtes MCP.'
 });
 
+
+const friendActionBuckets = new Map();
+const FRIEND_ACTION_WINDOW_MS = 10 * 60 * 1000;
+const FRIEND_ACTION_LIMITS = { send: 5, accept: 10, decline: 10 };
+
+function enforceFriendActionLimit(userId, action) {
+  const now = Date.now();
+  for (const [key, bucket] of friendActionBuckets) {
+    if (now - bucket.startedAt >= FRIEND_ACTION_WINDOW_MS) friendActionBuckets.delete(key);
+  }
+  const key = `${userId}:${action}`;
+  let bucket = friendActionBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= FRIEND_ACTION_WINDOW_MS) {
+    bucket = { startedAt: now, count: 0 };
+    friendActionBuckets.set(key, bucket);
+  }
+  if (bucket.count >= FRIEND_ACTION_LIMITS[action]) {
+    throw Object.assign(new Error('Limite d’actions atteinte. Réessaie après quelques minutes.'), { code: 'rate_limited' });
+  }
+  bucket.count += 1;
+}
+
 const tools = [
   {
     name: 'propard_get_my_profile',
@@ -241,7 +263,66 @@ const tools = [
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['groups.read'] }] }
+  },
+
+  {
+    name: 'propard_send_friend_request',
+    title: 'Envoyer une demande d’ami',
+    description: 'Send a friend request to a Propard username. This changes account state and requires the separate friends.write permission. The user must explicitly request the action.',
+    inputSchema: {
+      type: 'object',
+      properties: { username: { type: 'string', minLength: 3, maxLength: 32 } },
+      required: ['username'],
+      additionalProperties: false
+    },
+    outputSchema: {
+      type: 'object',
+      properties: { success: { type: 'boolean' }, message: { type: 'string' } },
+      required: ['success', 'message'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friends.write'] }] }
+  },
+  {
+    name: 'propard_accept_friend_request',
+    title: 'Accepter une demande d’ami',
+    description: 'Accept an incoming friend request by the sender userId returned by propard_list_friend_requests. This changes account state and requires friend_requests.write. Only use after the user explicitly confirms.',
+    inputSchema: {
+      type: 'object',
+      properties: { fromUserId: { type: 'string', minLength: 1, maxLength: 64 } },
+      required: ['fromUserId'],
+      additionalProperties: false
+    },
+    outputSchema: {
+      type: 'object',
+      properties: { success: { type: 'boolean' }, message: { type: 'string' } },
+      required: ['success', 'message'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friend_requests.write'] }] }
+  },
+  {
+    name: 'propard_decline_friend_request',
+    title: 'Refuser une demande d’ami',
+    description: 'Decline an incoming friend request by the sender userId returned by propard_list_friend_requests. This changes account state and requires friend_requests.write. Only use after the user explicitly confirms.',
+    inputSchema: {
+      type: 'object',
+      properties: { fromUserId: { type: 'string', minLength: 1, maxLength: 64 } },
+      required: ['fromUserId'],
+      additionalProperties: false
+    },
+    outputSchema: {
+      type: 'object',
+      properties: { success: { type: 'boolean' }, message: { type: 'string' } },
+      required: ['success', 'message'],
+      additionalProperties: false
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friend_requests.write'] }] }
   }
+
 ];
 
 function rpcError(id, code, message) {
@@ -409,6 +490,108 @@ async function getGroupInfo(userId, groupId) {
   };
 }
 
+
+async function sendFriendRequest(userId, username) {
+  if (typeof username !== 'string' || username.trim().length < 3 || username.trim().length > 32) {
+    throw Object.assign(new Error('Nom d’utilisateur invalide.'), { code: 'invalid_arguments' });
+  }
+  const targetUser = await User.findOne({ username: username.trim() });
+  if (!targetUser) throw new Error('Aucun utilisateur trouvé.');
+  if (targetUser._id.toString() === userId.toString()) throw new Error('Impossible de s’ajouter soi-même.');
+
+  const [currentUser, target] = await Promise.all([
+    User.findById(userId),
+    User.findById(targetUser._id)
+  ]);
+  if (!currentUser || !target) throw new Error('Utilisateur introuvable.');
+
+  const targetBlockedMe = (target.blockedUsers || []).some(id => id.toString() === userId.toString());
+  const iBlockedTarget = (currentUser.blockedUsers || []).some(id => id.toString() === target._id.toString());
+  if (targetBlockedMe || iBlockedTarget) throw new Error('Impossible d’envoyer une demande à cet utilisateur.');
+  if ((currentUser.friends || []).some(friend => friend.userId.toString() === target._id.toString())) {
+    throw new Error('Vous êtes déjà amis.');
+  }
+  if ((target.friendRequests || []).some(request => request.from.toString() === userId.toString())) {
+    throw new Error('Demande déjà envoyée.');
+  }
+  if ((target.friendRequests || []).length >= 200) throw new Error('Impossible d’envoyer une demande à cet utilisateur.');
+
+  enforceFriendActionLimit(userId, 'send');
+  target.friendRequests.push({ from: userId });
+  await target.save();
+
+  const io = global.__propardMcpIo;
+  const emitToUser = global.__propardMcpEmitToUser;
+  if (io && emitToUser) {
+    emitToUser(io, target._id.toString(), 'friendRequestReceived', { fromUserId: userId.toString() });
+  }
+
+  try {
+    const { sendPushNotification } = require('../services/push');
+    void sendPushNotification(target._id.toString(), {
+      title: 'Nouvelle demande d’ami',
+      body: `${currentUser.displayName || currentUser.username} t’a envoyé une demande d’ami`,
+      url: '/',
+      tag: `friend-request-${userId.toString()}`,
+      data: { type: 'friend-request', fromUserId: userId.toString() }
+    });
+  } catch (error) {
+    console.error('MCP friend request push notification failed:', error.message);
+  }
+
+  return { success: true, message: "Demande d'ami envoyée." };
+}
+
+async function acceptFriendRequest(userId, fromUserId) {
+  if (typeof fromUserId !== 'string' || !mongoose.isValidObjectId(fromUserId)) {
+    throw Object.assign(new Error('ID invalide.'), { code: 'invalid_arguments' });
+  }
+  const [currentUser, fromUser] = await Promise.all([
+    User.findById(userId),
+    User.findById(fromUserId)
+  ]);
+  if (!currentUser || !fromUser) throw new Error("Cet utilisateur n'existe plus.");
+
+  const blocked =
+    (currentUser.blockedUsers || []).some(id => id.toString() === fromUserId) ||
+    (fromUser.blockedUsers || []).some(id => id.toString() === userId.toString());
+  if (blocked) {
+    currentUser.friendRequests = (currentUser.friendRequests || []).filter(request => request.from.toString() !== fromUserId);
+    await currentUser.save();
+    throw new Error("Impossible d'accepter cette demande.");
+  }
+
+  const requestIndex = (currentUser.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
+  if (requestIndex === -1) throw new Error('Demande introuvable.');
+
+  enforceFriendActionLimit(userId, 'accept');
+  currentUser.friendRequests.splice(requestIndex, 1);
+  if (!(currentUser.friends || []).some(friend => friend.userId.toString() === fromUserId)) {
+    currentUser.friends.push({ userId: fromUserId, nickname: null });
+  }
+  if (!(fromUser.friends || []).some(friend => friend.userId.toString() === userId.toString())) {
+    fromUser.friends.push({ userId, nickname: null });
+  }
+  await currentUser.save();
+  await fromUser.save();
+  return { success: true, message: 'Ami ajouté avec succès.' };
+}
+
+async function declineFriendRequest(userId, fromUserId) {
+  if (typeof fromUserId !== 'string' || !mongoose.isValidObjectId(fromUserId)) {
+    throw Object.assign(new Error('ID invalide.'), { code: 'invalid_arguments' });
+  }
+  const user = await User.findById(userId);
+  if (!user) throw new Error('Utilisateur introuvable.');
+  const requestIndex = (user.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
+  if (requestIndex === -1) throw new Error('Demande introuvable.');
+
+  enforceFriendActionLimit(userId, 'decline');
+  user.friendRequests.splice(requestIndex, 1);
+  await user.save();
+  return { success: true, message: 'Demande refusée.' };
+}
+
 async function callTool(name, args, principal) {
   const definition = tools.find(tool => tool.name === name);
   if (!definition) throw Object.assign(new Error('Outil inconnu.'), { code: 'unknown_tool' });
@@ -416,12 +599,20 @@ async function callTool(name, args, principal) {
     ? ['scope', 'query']
     : name === 'propard_get_group_info'
       ? ['groupId']
-      : [];
+      : name === 'propard_send_friend_request'
+        ? ['username']
+        : ['propard_accept_friend_request', 'propard_decline_friend_request'].includes(name)
+          ? ['fromUserId']
+          : [];
   const requiredArguments = name === 'propard_get_code_info'
     ? ['scope', 'query']
     : name === 'propard_get_group_info'
       ? ['groupId']
-      : [];
+      : name === 'propard_send_friend_request'
+        ? ['username']
+        : ['propard_accept_friend_request', 'propard_decline_friend_request'].includes(name)
+          ? ['fromUserId']
+          : [];
   if (
     !args ||
     typeof args !== 'object' ||
@@ -466,6 +657,27 @@ async function callTool(name, args, principal) {
       throw Object.assign(new Error('Le scope groups.read doit être autorisé.'), { code: 'missing_scope', scope: 'groups.read' });
     }
     return getGroupInfo(principal.userId, args.groupId);
+  }
+
+  if (name === 'propard_send_friend_request') {
+    if (!principal.scopes.includes('friends.write')) {
+      throw Object.assign(new Error('Le scope friends.write doit être autorisé.'), { code: 'missing_scope', scope: 'friends.write' });
+    }
+    return sendFriendRequest(principal.userId, args.username);
+  }
+
+  if (name === 'propard_accept_friend_request') {
+    if (!principal.scopes.includes('friend_requests.write')) {
+      throw Object.assign(new Error('Le scope friend_requests.write doit être autorisé.'), { code: 'missing_scope', scope: 'friend_requests.write' });
+    }
+    return acceptFriendRequest(principal.userId, args.fromUserId);
+  }
+
+  if (name === 'propard_decline_friend_request') {
+    if (!principal.scopes.includes('friend_requests.write')) {
+      throw Object.assign(new Error('Le scope friend_requests.write doit être autorisé.'), { code: 'missing_scope', scope: 'friend_requests.write' });
+    }
+    return declineFriendRequest(principal.userId, args.fromUserId);
   }
 
   if (name === 'propard_get_code_info') {
@@ -531,7 +743,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
         protocolVersion: MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'Propard', version: '1.0.0' },
-        instructions: 'Propard exposes read-only profile, friend-list, incoming friend-request, group-list, group-detail, and public source-code knowledge tools. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and private staff or security records are never available through this server.'
+        instructions: 'Propard exposes scoped profile, friend, friend-request, group, and public source-code knowledge tools. Friend-request actions require separate write scopes and explicit user intent. Only use information covered by the OAuth scopes granted by the account owner. Private messages, group messages, files, E2EE keys, key backups, passwords, recovery codes, sessions, and private staff or security records are never available through this server.'
       }
     });
   }
@@ -563,7 +775,11 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
               ? 'friend_requests.read'
               : name === 'propard_get_group_info'
                 ? 'groups.read'
-                : null;
+                : name === 'propard_send_friend_request'
+                  ? 'friends.write'
+                  : ['propard_accept_friend_request', 'propard_decline_friend_request'].includes(name)
+                    ? 'friend_requests.write'
+                    : null;
 
     if (!requiredScope) {
       return res.json({
