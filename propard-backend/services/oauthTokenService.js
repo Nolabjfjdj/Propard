@@ -37,6 +37,15 @@ function normalizeScopes(scopes) {
   return normalized;
 }
 
+function parseScopeString(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    return normalizeScopes(value.trim().split(/\s+/).filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
 function createOAuthTokenService(models, options = {}) {
   const now = options.now || (() => new Date());
   const randomToken = options.generateOpaqueToken || generateOpaqueToken;
@@ -277,6 +286,7 @@ function createOAuthTokenService(models, options = {}) {
 module.exports = {
   createOAuthTokenService,
   normalizeScopes,
+  parseScopeString,
   ACCESS_TOKEN_TTL_MS,
   REFRESH_TOKEN_TTL_MS,
   AUTHORIZATION_CODE_TTL_MS
