@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import api from '../utils/api';
 import socket from '../socket';
 import VoiceCall from './VoiceCall';
@@ -779,10 +779,10 @@ export default function Chat({
     };
   }, []);
 
-  const sendMessage = async draftOverride => {
+  const sendMessage = useCallback(async draftOverride => {
     const plaintext = typeof draftOverride === 'string' ? draftOverride.trim() : input.trim();
 
-    if (!plaintext) return;
+    if (!plaintext) return false;
 
     if (!sharedKey) {
       setLoadError(
@@ -793,15 +793,11 @@ export default function Chat({
         setLoadError(null);
       }, 4000);
 
-      return;
+      return false;
     }
 
-     try {
-      const encryptedContent =
-        await encryptMessage(
-          sharedKey,
-          plaintext
-        );
+    try {
+      const encryptedContent = await encryptMessage(sharedKey, plaintext);
 
       socket.emit('sendMessage', {
         receiverId: friend._id,
@@ -819,7 +815,7 @@ export default function Chat({
       );
       return false;
     }
-  };
+  }, [input, sharedKey, friend?._id, messageExpiry]);
 
   useEffect(() => {
     if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey) return;
