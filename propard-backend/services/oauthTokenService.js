@@ -205,6 +205,22 @@ function createOAuthTokenService(models, options = {}) {
       throw oauthError('invalid_grant');
     }
 
+    const revokedFamilyToken = await OAuthRefreshToken.findOne({
+      familyId: previous.familyId,
+      revokedAt: { $ne: null }
+    });
+    if (revokedFamilyToken) {
+      await OAuthRefreshToken.updateMany(
+        { familyId: previous.familyId, revokedAt: null },
+        { $set: { revokedAt: timestamp } }
+      );
+      await OAuthAccessToken.updateMany(
+        { familyId: previous.familyId, revokedAt: null },
+        { $set: { revokedAt: timestamp } }
+      );
+      throw oauthError('invalid_grant');
+    }
+
     if (previous.audience !== MCP_AUDIENCE) throw oauthError('invalid_grant');
     const refreshScopes = normalizeScopes(previous.scopes);
     if (refreshScopes.some(scope => !client.scopes?.includes(scope))) throw oauthError('invalid_scope');
