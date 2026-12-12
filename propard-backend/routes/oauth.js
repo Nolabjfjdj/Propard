@@ -31,14 +31,14 @@ const TOKEN_SERVICE = createOAuthTokenService({
 
 const registrationLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 20,
+  max: 500,
   keyFn: req => `oauth-register:${getClientIp(req) || 'unknown'}`,
   message: 'Trop de demandes d’enregistrement OAuth.'
 });
 
 const tokenLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 60,
+  max: 600,
   keyFn: req => `oauth-token:${getClientIp(req) || 'unknown'}`,
   message: 'Trop de demandes de jetons OAuth.'
 });
