@@ -33,7 +33,7 @@ const mcpLimiter = createRateLimiter({
   max: 180,
   keyFn: req => {
     const token = bearerToken(req);
-    return token
+    return token && token.length >= 32 && token.length <= 512
       ? `mcp:token:${hashOpaqueToken(token)}`
       : `mcp:ip:${getClientIp(req) || 'unknown'}`;
   },
