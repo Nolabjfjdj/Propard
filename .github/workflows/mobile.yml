@@ -39,7 +39,7 @@ jobs:
         run: npm install
 
       - name: Installer Capacitor
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios @capacitor/push-notifications@8.1.2
+        run: npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/ios@8 @capacitor/push-notifications@8
 
       - name: Créer la configuration Capacitor
         run: |
@@ -113,7 +113,7 @@ jobs:
         run: npm install
 
       - name: Installer Capacitor
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios @capacitor/push-notifications@8.1.2
+        run: npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/ios@8 @capacitor/push-notifications@8
 
       - name: Créer la configuration Capacitor
         run: |
