@@ -1,0 +1,70 @@
+name: Propard targeted dependency security repair
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/propard-security-fix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  repair-and-verify:
+    name: Update vulnerable Mongoose and verify project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            propard-backend/package-lock.json
+            propard-frontend/package-lock.json
+
+      - name: Update Mongoose to patched compatible release
+        working-directory: propard-backend
+        run: npm install mongoose@9.13.4 --save-exact
+
+      - name: Enforce backend dependency audit
+        working-directory: propard-backend
+        run: npm audit --audit-level=moderate
+
+      - name: Run backend tests
+        working-directory: propard-backend
+        run: npm test
+
+      - name: Enforce frontend dependency audit
+        working-directory: propard-frontend
+        run: npm audit --audit-level=moderate
+
+      - name: Frontend lint
+        working-directory: propard-frontend
+        run: |
+          npm ci
+          npm run lint
+
+      - name: Frontend production build
+        working-directory: propard-frontend
+        run: npm run build
+
+      - name: Commit only the backend dependency manifest and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add propard-backend/package.json propard-backend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "fix(security): update mongoose to patched 9.13.4"
+          git push origin HEAD:main
