@@ -197,7 +197,9 @@ export default function App() {
           if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
             destination = parsed.pathname + parsed.search;
           }
-        } catch {}
+        } catch {
+          destination = '/';
+        }
       }
       window.history.replaceState({}, '', destination);
       window.dispatchEvent(new PopStateEvent('popstate'));
