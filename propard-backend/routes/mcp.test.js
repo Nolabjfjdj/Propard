@@ -31,7 +31,7 @@ test('MCP tools declare OAuth scopes and read-only behavior', () => {
     assert.equal(expected.get(tool.name), tool._meta.securitySchemes[0].scopes[0]);
     const isWriteTool = ['propard_send_friend_request', 'propard_accept_friend_request', 'propard_decline_friend_request'].includes(tool.name);
     assert.equal(tool.annotations.readOnlyHint, !isWriteTool);
-    assert.equal(tool.annotations.destructiveHint, false);
+    assert.equal(tool.annotations.destructiveHint, tool.name === 'propard_decline_friend_request');
     assert.equal(tool.inputSchema.additionalProperties, false);
     assert.ok(tool.outputSchema);
     assert.equal(tool.outputSchema.type, 'object');
