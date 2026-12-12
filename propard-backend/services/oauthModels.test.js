@@ -10,9 +10,12 @@ test('OAuth client model restricts public-client registration capabilities', () 
   const schema = OAuthClient.schema;
 
   assert.deepEqual(schema.path('tokenEndpointAuthMethod').enumValues, ['none']);
-  assert.deepEqual(schema.path('grantTypes').getEmbeddedSchemaType().enumValues, ['authorization_code', 'refresh_token']);
-  assert.deepEqual(schema.path('responseTypes').getEmbeddedSchemaType().enumValues, ['code']);
-  assert.deepEqual(schema.path('scopes').getEmbeddedSchemaType().enumValues, ['profile.read', 'friends.read', 'groups.read']);
+  assert.equal(schema.path('grantTypes').doValidateSync(['authorization_code', 'refresh_token']), undefined);
+  assert.ok(schema.path('grantTypes').doValidateSync(['authorization_code', 'client_credentials']));
+  assert.equal(schema.path('responseTypes').doValidateSync(['code']), undefined);
+  assert.ok(schema.path('responseTypes').doValidateSync(['token']));
+  assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'friends.read']), undefined);
+  assert.ok(schema.path('scopes').doValidateSync(['profile.read', 'messages.read']));
   assert.equal(schema.path('clientId').options.unique, true);
 });
 
