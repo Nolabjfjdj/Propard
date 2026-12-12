@@ -245,7 +245,17 @@ export default function AuthPage({ mode }) {
         captchaPurpose === 'e2ee' ? captchaToken : ''
       );
       localStorage.setItem('propard_has_logged_in', 'true');
-      window.location.href = '/';
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {}
+      }
+      window.location.href = destination;
     } catch (err) {
       setError(err.response?.data?.error || 'Code de récupération invalide.');
     } finally {
