@@ -523,6 +523,16 @@ METERED20_DOMAIN=
 METERED20_SECRET_KEY=
 ```
 
+### Proxy Cloudflare et adresses IP
+
+Lorsque le trafic passe par Cloudflare, définir `TRUST_CF_HEADERS=true` et renseigner `CLOUDFLARE_TRUSTED_PROXY_IPS` avec toutes les plages IPv4 et IPv6 officielles de Cloudflare, séparées par des virgules. Les listes officielles sont publiées sur `https://www.cloudflare.com/ips-v4` et `https://www.cloudflare.com/ips-v6`. Ne jamais faire confiance aux en-têtes Cloudflare sans vérifier que le proxy correspondant appartient à ces plages. Après déploiement, vérifier une entrée du journal d'audit depuis une connexion externe : elle doit contenir l'adresse IP du client et non une adresse privée `10.x`. Ne modifier le nombre de proxies de confiance Express qu'après avoir confirmé la chaîne réelle des proxies dans les journaux.
+
+### Quota de stockage des fichiers
+
+Chaque compte dispose par défaut de 5 Gio de stockage de fichiers, calculés à partir de la taille originale des fichiers en cours d'envoi ou finalisés. La réservation est prise dès la préparation de l'envoi et vérifiée sous verrou par compte afin que plusieurs envois simultanés ne puissent pas dépasser le quota. Les envois abandonnés restent réservés jusqu'au nettoyage automatique de leur expiration.
+
+La limite peut être modifiée avec `FILE_STORAGE_LIMIT_BYTES` dans l'environnement du backend. Valeur par défaut : `5368709120` (5 Gio).
+
 ### Stockages Filebase multiples
 
 Le backend accepte jusqu'à 100 configurations Filebase. La première utilise les noms historiques :
