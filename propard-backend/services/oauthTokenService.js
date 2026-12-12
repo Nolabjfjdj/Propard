@@ -72,6 +72,7 @@ function createOAuthTokenService(models, options = {}) {
 
     await OAuthAccessToken.create({
       tokenHash: hashToken(accessToken),
+      familyId: refreshFamilyId,
       userId,
       clientId,
       audience,
@@ -155,6 +156,11 @@ function createOAuthTokenService(models, options = {}) {
       throw oauthError('invalid_grant');
     }
 
+    const client = await OAuthClient.findOne({ clientId, disabledAt: null });
+    if (!client || !Array.isArray(client.grantTypes) || !client.grantTypes.includes('refresh_token')) {
+      throw oauthError('invalid_client');
+    }
+
     const tokenHash = hashToken(refreshToken);
     const timestamp = now();
     const previous = await OAuthRefreshToken.findOneAndUpdate(
@@ -176,6 +182,10 @@ function createOAuthTokenService(models, options = {}) {
           { familyId: existing.familyId, revokedAt: null },
           { $set: { revokedAt: timestamp } }
         );
+        await OAuthAccessToken.updateMany(
+          { familyId: existing.familyId, revokedAt: null },
+          { $set: { revokedAt: timestamp } }
+        );
       }
       throw oauthError('invalid_grant');
     }
@@ -186,6 +196,7 @@ function createOAuthTokenService(models, options = {}) {
 
     await OAuthAccessToken.create({
       tokenHash: hashToken(accessToken),
+      familyId: previous.familyId,
       userId: previous.userId,
       clientId: previous.clientId,
       audience: previous.audience,
