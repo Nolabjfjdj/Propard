@@ -491,7 +491,7 @@ async function getGroupInfo(userId, groupId) {
 }
 
 
-async function sendFriendRequest(userId, username) {
+async function sendFriendRequest(userId, username, app) {
   if (typeof username !== 'string' || username.trim().length < 3 || username.trim().length > 32) {
     throw Object.assign(new Error('Nom d’utilisateur invalide.'), { code: 'invalid_arguments' });
   }
@@ -520,8 +520,8 @@ async function sendFriendRequest(userId, username) {
   target.friendRequests.push({ from: userId });
   await target.save();
 
-  const io = global.__propardMcpIo;
-  const emitToUser = global.__propardMcpEmitToUser;
+  const io = app?.get('io');
+  const emitToUser = app?.get('emitToUser');
   if (io && emitToUser) {
     emitToUser(io, target._id.toString(), 'friendRequestReceived', { fromUserId: userId.toString() });
   }
@@ -592,7 +592,7 @@ async function declineFriendRequest(userId, fromUserId) {
   return { success: true, message: 'Demande refusée.' };
 }
 
-async function callTool(name, args, principal) {
+async function callTool(name, args, principal, app) {
   const definition = tools.find(tool => tool.name === name);
   if (!definition) throw Object.assign(new Error('Outil inconnu.'), { code: 'unknown_tool' });
   const argumentKeys = name === 'propard_get_code_info'
@@ -663,7 +663,7 @@ async function callTool(name, args, principal) {
     if (!principal.scopes.includes('friends.write')) {
       throw Object.assign(new Error('Le scope friends.write doit être autorisé.'), { code: 'missing_scope', scope: 'friends.write' });
     }
-    return sendFriendRequest(principal.userId, args.username);
+    return sendFriendRequest(principal.userId, args.username, app);
   }
 
   if (name === 'propard_accept_friend_request') {
@@ -810,7 +810,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
     }
 
     try {
-      const result = await callTool(name, args, principal);
+      const result = await callTool(name, args, principal, req.app);
       return res.json({
         jsonrpc: '2.0',
         id,
