@@ -28,7 +28,9 @@ import { downloadConversationFile, uploadConversationFile } from '../utils/fileU
 export default function AppPage({
   initialFriendId,
   initialProfileUserId,
-  initialGroupId
+  initialGroupId,
+  initialDraft,
+  onInitialDraftSent
 }) {
   const { user, token, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -1640,6 +1642,8 @@ export default function AppPage({
         ) : selectedFriend ? (
           <Chat
             friend={selectedFriend}
+            initialDraft={initialDraft}
+            onInitialDraftSent={onInitialDraftSent}
             token={token}
             userId={user?.id}
             readReceiptsEnabled={user?.readReceiptsEnabled !== false}
