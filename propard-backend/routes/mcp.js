@@ -65,6 +65,12 @@ function enforceFriendActionLimit(userId, action) {
   bucket.count += 1;
 }
 
+const DISABLED_MCP_WRITE_TOOLS = new Set([
+  'propard_send_friend_request',
+  'propard_accept_friend_request',
+  'propard_decline_friend_request'
+]);
+
 const tools = [
   {
     name: 'propard_get_my_profile',
@@ -325,7 +331,7 @@ const tools = [
     _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['friend_requests.write'] }] }
   }
 
-];
+].filter(tool => !DISABLED_MCP_WRITE_TOOLS.has(tool.name));
 
 function rpcError(id, code, message) {
   return { jsonrpc: '2.0', id, error: { code, message } };
