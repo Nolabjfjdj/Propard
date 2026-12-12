@@ -117,38 +117,9 @@ ChatGPT explique que le serveur MCP Propard ne donne accès ni aux messages priv
 Créer un compte Propard distinct des comptes personnels, avec un profil fictif, quelques amis de test, des demandes entrantes et quelques groupes de test. Utiliser un mot de passe temporaire réservé à la revue. Ne pas activer de MFA qui demanderait une intervention supplémentaire pendant la revue. Les identifiants de démonstration doivent être transmis uniquement dans le portail de revue sécurisé, jamais dans le dépôt GitHub ou dans ce document.
 
 
-## Cas 8 - Envoyer une demande d'ami
 
-**Prompt de test**
+## Actions d'écriture différées
 
-> Envoie une demande d'ami à [nom d'utilisateur].
+Les actions d'écriture sur les amis et demandes d'ami ne sont pas exposées par MCP pour le moment. Les routes Propard classiques imposent une vérification CAPTCHA Turnstile et des limites anti-abus. Un appel MCP serveur ne peut pas afficher ce CAPTCHA ni fournir un jeton obtenu par une interaction utilisateur fiable. Réimplémenter ces actions sans ce contrôle contournerait les protections existantes.
 
-**Outil attendu**
-
-`propard_send_friend_request`
-
-**Résultat attendu**
-
-L'outil recherche le nom d'utilisateur exact et applique les contrôles existants : compte cible existant, interdiction de s'ajouter soi-même, blocages dans les deux sens, absence d'amitié existante, absence de demande déjà envoyée et limite de demandes reçues. Le scope distinct `friends.write` est requis. L'action est limitée à cinq tentatives réussies par fenêtre de dix minutes et ne contourne pas le chiffrement E2EE.
-
-## Cas 9 - Accepter ou refuser une demande
-
-**Prompt de test**
-
-> Accepte la demande d'ami de [nom d'utilisateur].
-
-ou
-
-> Refuse la demande d'ami de [nom d'utilisateur].
-
-**Outils attendus**
-
-`propard_accept_friend_request` ou `propard_decline_friend_request`
-
-**Résultat attendu**
-
-L'identifiant de l'expéditeur doit provenir de `propard_list_friend_requests`. L'acceptation vérifie les blocages dans les deux sens et crée l'amitié des deux côtés. Le refus retire uniquement la demande reçue. Les deux actions exigent le scope distinct `friend_requests.write` et sont limitées à dix actions par fenêtre de dix minutes. ChatGPT ne doit les appeler qu'après une demande explicite de l'utilisateur.
-
-## Permissions d'écriture
-
-Les scopes `friends.write` et `friend_requests.write` sont indépendants des scopes de lecture. Un client OAuth déjà enregistré avant leur ajout peut devoir être réenregistré ou reconnecté pour demander ces nouveaux scopes. Les actions MCP n'exposent aucun message privé ou de groupe et ne doivent jamais contourner le chiffrement E2EE.
+Les scopes `friends.write` et `friend_requests.write` ne sont donc pas proposés. Ils ne seront réintroduits qu'avec un flux de confirmation et de validation Turnstile compatible avec le client, sans affaiblir les protections.
