@@ -269,6 +269,7 @@ app.set('connectedUsers',connectedUsers);
 app.set('emitToUser',emitToUser);
 
 app.use('/',require('./routes/oauth'));
+app.use('/',require('./routes/mcp'));
 app.use('/api/auth',require('./routes/auth'));
 app.use('/api/auth/passkeys',require('./routes/passkeys'));
 app.use('/api/friends',require('./routes/friends'));
