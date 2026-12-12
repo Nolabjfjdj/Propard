@@ -48,7 +48,7 @@ export default function PersonalVault({ token }) {
       setRevision(currentRevision);
       if (!vault) {
         const initialData = { notes: [] };
-        const encrypted = await encryptVaultData(initialData, passphrase);
+        const encrypted = await encryptVaultData(initialData, passphrase, currentRevision + 1);
         const saved = await api.put('/api/vault', { ...encrypted, revision: currentRevision }, { headers });
         setRevision(saved.data?.revision || currentRevision + 1);
         setVaultExists(true);
@@ -82,7 +82,7 @@ export default function PersonalVault({ token }) {
     setError('');
     setNotice('');
     try {
-      const encrypted = await encryptVaultData({ notes: nextNotes }, passphrase);
+      const encrypted = await encryptVaultData({ notes: nextNotes }, passphrase, revision + 1);
       const saved = await api.put('/api/vault', { ...encrypted, revision }, { headers });
       setRevision(saved.data?.revision || revision + 1);
       setNotes(nextNotes);
