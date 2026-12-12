@@ -22,8 +22,8 @@ const oauthClientSchema = new mongoose.Schema({
   },
   scopes: {
     type: [String],
-    default: ['profile.read', 'friends.read', 'groups.read'],
-    validate: value => Array.isArray(value) && value.every(item => ['profile.read', 'friends.read', 'groups.read'].includes(item))
+    default: ['profile.read', 'friends.read', 'groups.read', 'offline_access'],
+    validate: value => Array.isArray(value) && value.every(item => ['profile.read', 'friends.read', 'groups.read', 'offline_access'].includes(item))
   },
   disabledAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now, required: true }
