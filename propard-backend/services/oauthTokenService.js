@@ -8,6 +8,7 @@ const {
 const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000;
+const MCP_AUDIENCE = 'https://propard.site/api/mcp';
 
 const ALLOWED_SCOPES = new Set([
   'profile.read',
@@ -57,7 +58,13 @@ function createOAuthTokenService(models, options = {}) {
     }
 
     const client = await OAuthClient.findOne({ clientId, disabledAt: null });
-    if (!client || !Array.isArray(client.redirectUris) || !client.redirectUris.includes(redirectUri)) {
+    if (
+      !client ||
+      !Array.isArray(client.redirectUris) ||
+      !client.redirectUris.includes(redirectUri) ||
+      !Array.isArray(client.grantTypes) ||
+      !client.grantTypes.includes('authorization_code')
+    ) {
       throw oauthError('invalid_client');
     }
 
@@ -107,7 +114,7 @@ function createOAuthTokenService(models, options = {}) {
       throw oauthError('invalid_grant');
     }
 
-    await findActiveClient(clientId, redirectUri);
+    const client = await findActiveClient(clientId, redirectUri);
 
     const timestamp = now();
     const codeHash = hashToken(code);
@@ -119,8 +126,16 @@ function createOAuthTokenService(models, options = {}) {
       expiresAt: { $gt: timestamp }
     });
 
+    if (!codeRecord || codeRecord.audience !== MCP_AUDIENCE) {
+      throw oauthError('invalid_grant');
+    }
+
+    const scopes = normalizeScopes(codeRecord.scopes);
+    if (scopes.some(scope => !client.scopes?.includes(scope))) {
+      throw oauthError('invalid_scope');
+    }
+
     if (
-      !codeRecord ||
       codeRecord.codeChallengeMethod !== 'S256' ||
       !verifyPkceChallenge(codeVerifier, codeRecord.codeChallenge, 'S256')
     ) {
@@ -143,7 +158,6 @@ function createOAuthTokenService(models, options = {}) {
 
     if (!consumed) throw oauthError('invalid_grant');
 
-    const scopes = normalizeScopes(consumed.scopes);
     return issueTokens({
       userId: consumed.userId,
       clientId,
@@ -191,6 +205,10 @@ function createOAuthTokenService(models, options = {}) {
       throw oauthError('invalid_grant');
     }
 
+    if (previous.audience !== MCP_AUDIENCE) throw oauthError('invalid_grant');
+    const refreshScopes = normalizeScopes(previous.scopes);
+    if (refreshScopes.some(scope => !client.scopes?.includes(scope))) throw oauthError('invalid_scope');
+
     const nextRefreshToken = randomToken();
     const nextHash = hashToken(nextRefreshToken);
     const accessToken = randomToken();
@@ -201,7 +219,7 @@ function createOAuthTokenService(models, options = {}) {
       userId: previous.userId,
       clientId: previous.clientId,
       audience: previous.audience,
-      scopes: previous.scopes,
+      scopes: refreshScopes,
       revokedAt: null,
       expiresAt: new Date(timestamp.getTime() + ACCESS_TOKEN_TTL_MS),
       createdAt: timestamp
@@ -228,7 +246,7 @@ function createOAuthTokenService(models, options = {}) {
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_TTL_MS / 1000,
       refresh_token: nextRefreshToken,
-      scope: previous.scopes.join(' ')
+      scope: refreshScopes.join(' ')
     };
   }
 
