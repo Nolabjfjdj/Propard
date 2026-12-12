@@ -835,7 +835,7 @@ export default function Chat({
         sessionStorage.removeItem('propard_chatgpt_pending_draft');
         onInitialDraftSent?.();
       } else {
-        sessionStorage.removeItem(sentKey);
+        setInput(initialDraft.message);
       }
     };
 
