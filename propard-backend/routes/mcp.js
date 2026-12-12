@@ -494,6 +494,7 @@ async function getGroupInfo(userId, groupId) {
 
 
 async function sendFriendRequest(userId, username, app) {
+  enforceFriendActionLimit(userId, 'send');
   if (typeof username !== 'string' || username.trim().length < 3 || username.trim().length > 32) {
     throw Object.assign(new Error('Nom d’utilisateur invalide.'), { code: 'invalid_arguments' });
   }
@@ -518,7 +519,6 @@ async function sendFriendRequest(userId, username, app) {
   }
   if ((target.friendRequests || []).length >= 200) throw new Error('Impossible d’envoyer une demande à cet utilisateur.');
 
-  enforceFriendActionLimit(userId, 'send');
   target.friendRequests.push({ from: userId });
   await target.save();
 
@@ -545,6 +545,7 @@ async function sendFriendRequest(userId, username, app) {
 }
 
 async function acceptFriendRequest(userId, fromUserId) {
+  enforceFriendActionLimit(userId, 'accept');
   if (typeof fromUserId !== 'string' || !mongoose.isValidObjectId(fromUserId)) {
     throw Object.assign(new Error('ID invalide.'), { code: 'invalid_arguments' });
   }
@@ -557,7 +558,6 @@ async function acceptFriendRequest(userId, fromUserId) {
   const requestIndex = (currentUser.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
   if (requestIndex === -1) throw new Error('Demande introuvable.');
 
-  enforceFriendActionLimit(userId, 'accept');
   const blocked =
     (currentUser.blockedUsers || []).some(id => id.toString() === fromUserId) ||
     (fromUser.blockedUsers || []).some(id => id.toString() === userId.toString());
@@ -579,6 +579,7 @@ async function acceptFriendRequest(userId, fromUserId) {
 }
 
 async function declineFriendRequest(userId, fromUserId) {
+  enforceFriendActionLimit(userId, 'decline');
   if (typeof fromUserId !== 'string' || !mongoose.isValidObjectId(fromUserId)) {
     throw Object.assign(new Error('ID invalide.'), { code: 'invalid_arguments' });
   }
@@ -587,7 +588,6 @@ async function declineFriendRequest(userId, fromUserId) {
   const requestIndex = (user.friendRequests || []).findIndex(request => request.from.toString() === fromUserId);
   if (requestIndex === -1) throw new Error('Demande introuvable.');
 
-  enforceFriendActionLimit(userId, 'decline');
   user.friendRequests.splice(requestIndex, 1);
   await user.save();
   return { success: true, message: 'Demande refusée.' };
