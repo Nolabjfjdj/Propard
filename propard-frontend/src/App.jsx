@@ -10,6 +10,7 @@ import PasswordResetPage from './pages/PasswordResetPage';
 import OAuthConsentPage from './pages/OAuthConsentPage';
 import AccountHelpStatusPage from './pages/AccountHelpStatusPage';
 import SupportConversationPage from './pages/SupportConversationPage';
+import ChatGPTComposePage from './pages/ChatGPTComposePage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
 import CopyrightPage from './pages/CopyrightPage';
@@ -194,7 +195,7 @@ export default function App() {
       if (returnTo) {
         try {
           const parsed = new URL(returnTo, window.location.origin);
-          if (parsed.origin === window.location.origin && parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) {
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
             destination = parsed.pathname + parsed.search;
           }
         } catch {
@@ -243,6 +244,10 @@ export default function App() {
     }
 
     return <AuthPage mode="register" />;
+  }
+
+  if (path === '/chatgpt/compose') {
+    return <ChatGPTComposePage />;
   }
 
   if (path === '/oauth/consent') {
