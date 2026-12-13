@@ -47,8 +47,9 @@ async function withUserFileStorageQuota(userId, requestedBytes, operation) {
         fileStorageLockUntil: new Date(now.getTime() + STORAGE_LOCK_DURATION_MS)
       }
     },
-    { new: true }
-  ).select('_id');
+    { new: true },
+    '_id'
+  );
 
   if (!lockedUser) {
     return { allowed: false, reason: 'busy' };
