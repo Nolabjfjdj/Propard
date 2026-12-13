@@ -883,7 +883,7 @@ export default function StaffPage() {
                     <button type="button" style={buttonStyle} onClick={() => sendHelpReply(item._id)} disabled={helpReplySaving === item._id}>{helpReplySaving === item._id ? 'Envoi…' : 'Envoyer la réponse'}</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'resolved')}>Marquer résolue</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'new')}>Remettre en nouvelle</button>
-                    {['moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && item.kind === 'password_reset' && item.userId && (
+                    {['support', 'junior_moderator', 'moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && item.kind === 'password_reset' && item.userId && (
                       <button type="button" style={buttonStyle} onClick={() => issueRequestRecoveryCode(item._id)}>Valider et envoyer un code temporaire</button>
                     )}
                     {['senior_moderator', 'admin', 'owner'].includes(staffRole) && item.status === 'resolved' && (
