@@ -56,22 +56,15 @@ async function withUserFileStorageQuota(userId, requestedBytes, operation) {
   }
 
   try {
-    const usage = await FileAttachment.aggregate([
-      {
-        $match: {
-          sender: new mongoose.Types.ObjectId(userId),
-          status: { $in: ['uploading', 'ready'] }
-        }
-      },
-      {
-        $group: {
-          _id: null,
-          totalBytes: { $sum: '$originalSize' }
-        }
-      }
-    ]);
+    const attachments = await FileAttachment.find({
+      sender: new mongoose.Types.ObjectId(userId),
+      status: { $in: ['uploading', 'ready'] }
+    }).select('originalSize');
 
-    const usedBytes = Number(usage[0]?.totalBytes || 0);
+    const usedBytes = attachments.reduce(
+      (total, attachment) => total + Number(attachment.originalSize || 0),
+      0
+    );
     const limitBytes = getFileStorageLimitBytes();
 
     if (!isWithinFileStorageLimit(usedBytes, requestedBytes, limitBytes)) {
