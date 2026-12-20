@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   repair-and-verify:
-    name: Update vulnerable Mongoose and verify project
+    name: Repair vulnerable backend transitive dependency
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
@@ -31,9 +31,13 @@ jobs:
             propard-backend/package-lock.json
             propard-frontend/package-lock.json
 
-      - name: Update Mongoose to patched compatible release
+      - name: Install backend dependencies
         working-directory: propard-backend
-        run: npm install mongoose@9.13.4 --save-exact
+        run: npm ci
+
+      - name: Apply compatible security fixes only
+        working-directory: propard-backend
+        run: npm audit fix
 
       - name: Enforce backend dependency audit
         working-directory: propard-backend
@@ -57,14 +61,14 @@ jobs:
         working-directory: propard-frontend
         run: npm run build
 
-      - name: Commit only the backend dependency manifest and lockfile
+      - name: Commit only the backend lockfile security repair
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add propard-backend/package.json propard-backend/package-lock.json
+          git add propard-backend/package-lock.json
           if git diff --cached --quiet; then
             echo "No dependency changes to commit."
             exit 0
           fi
-          git commit -m "fix(security): update mongoose to patched 9.13.4"
+          git commit -m "fix(security): patch vulnerable transitive semver"
           git push origin HEAD:main
