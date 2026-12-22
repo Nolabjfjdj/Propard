@@ -4,18 +4,14 @@ const {
   hashOpaqueToken,
   verifyPkceChallenge
 } = require('./oauthCrypto');
+const { OAUTH_ALLOWED_SCOPES } = require('./oauthScopes');
 
 const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000;
 const MCP_AUDIENCE = 'https://propard.site/api/mcp';
 
-const ALLOWED_SCOPES = new Set([
-  'profile.read',
-  'friends.read',
-  'groups.read',
-  'offline_access'
-]);
+const ALLOWED_SCOPES = OAUTH_ALLOWED_SCOPES;
 
 function oauthError(code, status = 400) {
   const error = new Error(code);
