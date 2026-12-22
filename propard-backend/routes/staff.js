@@ -7,7 +7,7 @@ const User = require('../models/User');
 const Report = require('../models/Report');
 const StaffAuditLog = require('../models/StaffAuditLog');
 const SecurityIpLog = require('../models/SecurityIpLog');
-const { decryptIp } = require('../services/securityIpLog');
+const { encryptIp, decryptIp } = require('../services/securityIpLog');
 const SupportRequest = require('../models/SupportRequest');
 const Announcement = require('../models/Announcement');
 const { signAnnouncement } = require('../utils/announcementSignature');
@@ -96,7 +96,7 @@ async function audit(req, action, options = {}) {
     targetUsername: targetUser?.username || options.targetUsername || options.details?.username || null,
     targetReport: options.targetReport || null,
     details: options.details || null,
-    ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+    ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
     userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
   });
 }
