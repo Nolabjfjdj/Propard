@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
+const net = require('net');
 
 const User = require('../models/User');
 const Report = require('../models/Report');
@@ -732,10 +733,26 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
       res.set('Pragma', 'no-cache');
       const latestIpLogs = await SecurityIpLog.find({ userId: target._id })
         .sort({ createdAt: -1 })
-        .limit(1)
         .select('+encryptedIp createdAt')
         .lean();
       const latestIpLog = latestIpLogs[0] || null;
+      const latestIps = { ipv4: null, ipv6: null };
+      let ipDecryptionFailed = false;
+
+      for (const log of latestIpLogs) {
+        const address = decryptIp(log.encryptedIp);
+        if (!address) {
+          ipDecryptionFailed = true;
+          continue;
+        }
+
+        const version = net.isIP(address);
+        const key = version === 4 ? 'ipv4' : version === 6 ? 'ipv6' : null;
+        if (key && !latestIps[key]) {
+          latestIps[key] = { address, recordedAt: log.createdAt };
+        }
+        if (latestIps.ipv4 && latestIps.ipv6) break;
+      }
 
       if (latestIpLog) {
         const decryptedAddress = decryptIp(latestIpLog.encryptedIp);
@@ -757,7 +774,7 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
       });
     }
 
-    return res.json({ user: target, ...(req.user.staffRole === 'owner' ? { latestIp } : {}) });
+    return res.json({ user: target, ...(req.user.staffRole === 'owner' ? { latestIp, latestIps, ipDecryptionFailed } : {}) });
   } catch (error) {
     console.error('Staff user lookup failed:', error);
     return res.status(500).json({ error: 'Erreur serveur.' });
