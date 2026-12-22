@@ -103,6 +103,16 @@ export default function GroupChat({
   const [showProfile, setShowProfile] =
     useState(false);
 
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [showComposerMenu, setShowComposerMenu] = useState(false);
+  const [showConversationToolsMenu, setShowConversationToolsMenu] = useState(false);
+
+  useEffect(() => {
+    const updateMobile = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', updateMobile);
+    return () => window.removeEventListener('resize', updateMobile);
+  }, []);
+
   useEffect(() => {
     onProfileVisibilityChange?.(showProfile);
   }, [showProfile, onProfileVisibilityChange]);
@@ -2524,9 +2534,24 @@ export default function GroupChat({
             maxWidth: '100%'
           }}
         >
+<>
+          {isMobile ? (
+            <div style={{ position: 'relative' }}>
+              <button type="button" onClick={() => setShowConversationToolsMenu(value => !value)} style={styles.callBtn} title="Outils de conversation" aria-label="Outils de conversation">⋯</button>
+              {showConversationToolsMenu && <div style={styles.actionMenu}>
+                <ConversationGallery messages={messages} token={token} userId={myId} scope="group" conversationId={group._id} />
+                <ConversationSharedNote scope="group" conversationId={group._id} userId={myId} token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
+                <E2EEVerification scope="group" token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
+              </div>}
+            </div>
+          ) : (
+            <>
           <ConversationGallery messages={messages} token={token} userId={myId} scope="group" conversationId={group._id} />
           <ConversationSharedNote scope="group" conversationId={group._id} userId={myId} token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
           <E2EEVerification scope="group" token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
+            </>
+          )}
+          </>
           <button
             type="button"
             onClick={e => {
@@ -3188,6 +3213,22 @@ export default function GroupChat({
           styles.inputBar
         }
       >
+        {isMobile ? (
+          <div style={{ position: 'relative', flexShrink: 0 }}>
+            <button type="button" onClick={() => setShowComposerMenu(value => !value)} disabled=!key style={styles.plusButton} aria-label="Ouvrir les options de message" title="Options de message">+</button>
+            {showComposerMenu && <div style={styles.actionMenu}>
+              <select aria-label="Durée avant disparition du message" value={messageExpiry} onChange={event => setMessageExpiry(Number(event.target.value))} disabled={!key || uploadingFiles || awaitingAttachmentAck} style={styles.menuSelect}>
+            <option value={0}>Durée : Normal</option><option value={3600}>Durée : 1 heure</option><option value={86400}>Durée : 24 heures</option><option value={604800}>Durée : 7 jours</option>
+          </select>
+          <FileUploadButton onFilesSelected={handleFilesSelected} disabled={!key || awaitingAttachmentAck || messageExpiry > 0} uploading={uploadingFiles} progress={uploadProgress} />
+          <VoiceMessageRecorder disabled={!key || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />
+          <button type="button" onClick={() => { setPollOpen(true); setShowComposerMenu(false); }} disabled={!key || uploadingFiles || awaitingAttachmentAck} style={styles.menuActionButton}>Sondage</button>
+          <ScheduledMessageControl token={token} scope="group" conversationId={group?._id} disabled={!key || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
+          <EmojiPicker onSelect={emoji => { setInput(value => value + emoji); setShowComposerMenu(false); }} />
+            </div>}
+          </div>
+        ) : (
+          <>
         <select
           aria-label="Durée avant disparition du message"
           value={messageExpiry}
@@ -3208,6 +3249,9 @@ export default function GroupChat({
         />
         <VoiceMessageRecorder disabled={!key || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />
 
+
+          </>
+        )}
         <div
           style={
             styles.inputWrapper
@@ -3808,6 +3852,27 @@ const styles = {
       'rgba(240,91,91,0.1)',
     borderTop:
       '1px solid var(--danger)'
+  },
+
+  plusButton: {
+    width: '38px', height: '38px', border: '1px solid var(--border)', borderRadius: '10px',
+    background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '25px', lineHeight: 1,
+    cursor: 'pointer', flexShrink: 0
+  },
+  actionMenu: {
+    position: 'absolute', bottom: 'calc(100% + 10px)', left: 0, zIndex: 50,
+    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px',
+    minWidth: '190px', maxWidth: 'min(260px, calc(100vw - 32px))', maxHeight: 'min(60vh, 420px)',
+    overflowY: 'auto', padding: '10px', border: '1px solid var(--border)', borderRadius: '12px',
+    background: 'var(--bg-secondary)', boxShadow: '0 8px 28px rgba(0,0,0,.24)'
+  },
+  menuSelect: {
+    width: '100%', minHeight: '36px', padding: '7px 8px', border: '1px solid var(--border)',
+    borderRadius: '8px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '12px'
+  },
+  menuActionButton: {
+    width: '100%', minHeight: '36px', padding: '7px 10px', border: '1px solid var(--border)',
+    borderRadius: '8px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '12px', cursor: 'pointer'
   },
 
   inputBar: {
