@@ -85,6 +85,7 @@ export default function GroupChat({
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const pendingAttachmentIdsRef = useRef([]);
+  const pendingDraftAttachmentIdsRef = useRef([]);
 
 
   const [key, setKey] =
@@ -771,8 +772,13 @@ export default function GroupChat({
 
         const senderId = (message.sender?._id || message.sender)?.toString();
         if (senderId === myId && Array.isArray(message.attachments) && message.attachments.length) {
+          const receivedIds = message.attachments.map(item => (item?._id || item?.fileId || item?.id || item)?.toString());
+          const draftIds = pendingDraftAttachmentIdsRef.current;
+          if (draftIds.length && draftIds.every(id => receivedIds.includes(id.toString()))) {
+            pendingDraftAttachmentIdsRef.current = [];
+            setPendingAttachments([]);
+          }
           pendingAttachmentIdsRef.current = [];
-          setPendingAttachments([]);
           setAwaitingAttachmentAck(false);
         }
 
@@ -968,7 +974,10 @@ export default function GroupChat({
       const pendingIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
       setAwaitingAttachmentAck(false);
-      setPendingAttachments([]);
+      if (pendingDraftAttachmentIdsRef.current.some(id => pendingIds.includes(id))) {
+        pendingDraftAttachmentIdsRef.current = [];
+        setPendingAttachments([]);
+      }
       Promise.all(pendingIds.map(id =>
         api.delete(`/api/files/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -2004,6 +2013,10 @@ export default function GroupChat({
         setMentionQuery(null);
         setMentionStart(-1);
       } else {
+        pendingDraftAttachmentIdsRef.current = [
+          ...pendingDraftAttachmentIdsRef.current,
+          ...uploadedIds
+        ];
         setPendingAttachments(previous => [
           ...previous,
           ...files.map((file, index) => ({ id: uploadedIds[index], name: file.name, size: file.size, type: file.type }))
