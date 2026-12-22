@@ -1967,7 +1967,7 @@ export default function Chat({
             <option value={0}>Durée : Normal</option><option value={3600}>Durée : 1 heure</option><option value={86400}>Durée : 24 heures</option><option value={604800}>Durée : 7 jours</option>
           </select>
           <FileUploadButton onFilesSelected={handleFilesSelected} disabled={!sharedKey || awaitingAttachmentAck || messageExpiry > 0} uploading={uploadingFiles} progress={uploadProgress} />
-          <VoiceMessageRecorder disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />
+
           <button type="button" onClick={() => { setPollOpen(true); setShowComposerMenu(false); }} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} style={styles.menuActionButton}>Sondage</button>
           <ScheduledMessageControl token={token} scope="private" conversationId={friend?._id} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
           <EmojiPicker onSelect={emoji => { setInput(value => value + emoji); setShowComposerMenu(false); }} />
