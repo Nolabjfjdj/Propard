@@ -565,7 +565,7 @@ router.post('/api/mcp', mcpLimiter, async (req, res) => {
               ? 'friend_requests.read'
               : name === 'propard_get_group_info'
                 ? 'groups.read'
-                : null
+                : null;
 
     if (!requiredScope) {
       return res.json({
