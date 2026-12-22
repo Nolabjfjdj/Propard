@@ -5,7 +5,7 @@ export default function PrivacyPage() {
         <a href="/help" style={styles.back}>← Retour</a>
 
         <h1 style={styles.title}>Politique de Confidentialité</h1>
-        <p style={styles.date}>En vigueur depuis le 12 décembre 2026</p>
+        <p style={styles.date}>En vigueur depuis le 22 décembre 2026</p>
 
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Responsable du traitement</h2>
@@ -58,6 +58,11 @@ export default function PrivacyPage() {
             <li>
               Une adresse IP alias générée aléatoirement et utilisée comme
               identifiant technique sur la plateforme
+            </li>
+            <li>
+              L'adresse IP réelle utilisée lors de la création du compte et des
+              connexions réussies, associée au compte, à la date et au type
+              d'événement, à des fins de sécurité
             </li>
             <li>
               La date de création du compte
@@ -152,16 +157,20 @@ export default function PrivacyPage() {
           </p>
 
           <p style={styles.text}>
-            Propard n'utilise pas l'adresse IP comme identifiant du compte et ne l'enregistre
-            pas dans le document du compte utilisateur. Pour les requêtes passant par
-            l'infrastructure Cloudflare de Render, le serveur récupère l'adresse du
-            visiteur depuis l'en-tête CF-Connecting-IP ajouté par Cloudflare. Cette
-            adresse est utilisée pour les limitations de requêtes et peut être transmise
-            à Cloudflare lors de la validation Turnstile. Elle peut également être
-            enregistrée dans les journaux d'audit associés aux actions du personnel,
-            afin de sécuriser le service et d'analyser les accès anormaux. Les
-            prestataires d'hébergement et de sécurité peuvent aussi générer leurs
-            propres journaux techniques selon leurs politiques de conservation.
+            Propard n'utilise pas l'adresse IP comme identifiant du compte et ne la
+            place pas dans le document principal du compte utilisateur. Lors de la
+            création d'un compte et de chaque connexion réussie (mot de passe,
+            passkey ou code de récupération), le serveur récupère l'adresse IP du
+            visiteur au moyen du mécanisme de confiance des proxys décrit ci-dessus.
+            L'adresse IP complète est chiffrée côté serveur avec AES-256-GCM avant
+            son enregistrement dans une collection de sécurité distincte. Une
+            empreinte HMAC est également calculée pour permettre les rapprochements
+            techniques sans exposer l'adresse en clair. Les journaux Render ne
+            contiennent pas l'adresse IP complète : ils contiennent uniquement
+            l'identifiant de l'événement et cette empreinte. Les adresses IP
+            enregistrées dans cette collection sont automatiquement supprimées
+            après 180 jours, sous réserve d'une conservation distincte légalement
+            nécessaire en cas d'incident ou de contentieux.
           </p>
         </div>
 
@@ -628,6 +637,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Conversations Propard AI :</strong> elles sont conservées dans la base de données jusqu'à leur suppression par l'utilisateur. Le code actuel ne définit pas de durée automatique d'expiration pour ces conversations. Le code conserve au maximum les 80 derniers messages par conversation et ne définit pas de durée automatique d'expiration pour ces conversations.
+            </li>
+            <li>
+              <strong>Adresses IP liées à la sécurité des comptes :</strong>
+              180 jours à compter de chaque création de journal, puis suppression
+              automatique. Les empreintes HMAC associées suivent la même durée.
+              Une conservation séparée peut être prolongée uniquement lorsqu'elle
+              est nécessaire à la gestion d'un incident ou d'un contentieux, dans
+              les limites prévues par la réglementation.
             </li>
             <li>
               <strong>Données techniques et de sécurité :</strong> pendant la
