@@ -742,7 +742,7 @@ export default function FriendList({
 
       <div style={styles.sectionHeader}>
         <p style={styles.sectionTitle}>
-          Amis — {friends.length}
+          Amis — {friends.filter(friend => friend.userId).length}
         </p>
 
         <button
