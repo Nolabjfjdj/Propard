@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useEffect, useState, useRef } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -1297,7 +1298,7 @@ export default function AppPage({
               rel="noreferrer"
               style={styles.discordLink}
             >
-              Discord
+              <img src="/icons/discord.svg" alt="Discord" style={{ width: 22, height: 22, display: 'block' }} />
             </a>
 
             <button
@@ -1305,8 +1306,8 @@ export default function AppPage({
               style={styles.iconBtn}
             >
               {theme === 'dark'
-                ? '☀️'
-                : '🌙'}
+                ? <PropardIcon name="sun" />
+                : <PropardIcon name="moon" />}
             </button>
 
             {isMobile && (
@@ -1385,7 +1386,7 @@ export default function AppPage({
                 )
               }
             >
-              📋 Copier
+              <><PropardIcon name="message" size={15} /> Copier</>
             </button>
 
             <button
@@ -1402,8 +1403,8 @@ export default function AppPage({
               }}
             >
               {hideIp
-                ? '👁️ Afficher'
-                : '🙈 Masquer'}
+                ? <><PropardIcon name="eye" size={15} /> Afficher</>
+                : <><PropardIcon name="eyeOff" size={15} /> Masquer</>}
             </button>
           </div>
         </div>
