@@ -349,37 +349,40 @@ export default function AuthPage({ mode }) {
             }
           />
 
-          <div style={{ position: 'relative' }}>
-            <input
-              style={{
-                ...styles.input,
-                width: '100%',
-                paddingRight: '44px'
-              }}
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Mot de passe"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              onKeyDown={e =>
-                e.key === 'Enter' && handleSubmit()
-              }
-            />
+          {!staffLoginMode && (
+            <div style={{ position: 'relative' }}>
+              <input
+                style={{
+                  ...styles.input,
+                  width: '100%',
+                  paddingRight: '44px'
+                }}
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Mot de passe"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                onKeyDown={e =>
+                  e.key === 'Enter' && handleSubmit()
+                }
+              />
 
-            <button
-              style={styles.eyeBtn}
-              onClick={() =>
-                setShowPassword(!showPassword)
-              }
-              type="button"
-            >
-              {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
-            </button>
-          </div>
+              <button
+                style={styles.eyeBtn}
+                onClick={() =>
+                  setShowPassword(!showPassword)
+                }
+                type="button"
+              >
+                {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
+              </button>
+            </div>
+          )}
 
           {mode === 'login' && (
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 13, marginTop: -2 }}>
               <button type="button" style={styles.helpLink} onClick={() => openHelp('password_reset')}>Mot de passe oublié ?</button>
               <button type="button" style={styles.helpLink} onClick={() => openHelp('login_code')}>Obtenir un code de connexion</button>
+              <button type="button" style={styles.helpLink} onClick={() => setStaffLoginMode(value => !value)}>{staffLoginMode ? 'Utiliser mon mot de passe' : 'J’ai un code de connexion'}</button>
               <button type="button" style={styles.helpLink} onClick={() => openHelp('support')}>Contacter le support</button>
             </div>
           )}
@@ -486,20 +489,22 @@ export default function AuthPage({ mode }) {
             </div>
           )}
 
-          <button
-            style={{
-              ...styles.btn,
-              opacity: loading ? 0.7 : 1
-            }}
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading
-              ? '...'
-              : mode === 'login'
-                ? 'Se connecter'
-                : "S'inscrire"}
-          </button>
+          {!staffLoginMode && (
+            <button
+              style={{
+                ...styles.btn,
+                opacity: loading ? 0.7 : 1
+              }}
+              onClick={handleSubmit}
+              disabled={loading}
+            >
+              {loading
+                ? '...'
+                : mode === 'login'
+                  ? 'Se connecter'
+                  : "S'inscrire"}
+            </button>
+          )}
         </div>
 
         <p style={styles.switchText}>
