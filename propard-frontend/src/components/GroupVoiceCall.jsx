@@ -1350,7 +1350,7 @@ export default function GroupVoiceCall({
                 onClick={declineCall}
                 aria-label="Refuser"
               >
-                <PropardIcon name="phone" />
+                <PropardIcon name="phoneOff" />
               </button>
             </>
           ) : (
@@ -1419,7 +1419,7 @@ export default function GroupVoiceCall({
                 onClick={hangUp}
                 aria-label="Raccrocher"
               >
-                <PropardIcon name="phone" />
+                <PropardIcon name="phoneOff" />
               </button>
             </>
           )}
