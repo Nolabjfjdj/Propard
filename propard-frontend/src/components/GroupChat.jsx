@@ -47,6 +47,7 @@ export default function GroupChat({
   userId,
   hideIp = false,
   onDeleted,
+  onProfileVisibilityChange,
   onGrabStart,
   grabbedMessageId
 }) {
@@ -101,6 +102,10 @@ export default function GroupChat({
 
   const [showProfile, setShowProfile] =
     useState(false);
+
+  useEffect(() => {
+    onProfileVisibilityChange?.(showProfile);
+  }, [showProfile, onProfileVisibilityChange]);
 
   const [groupCall, setGroupCall] =
     useState(null);
