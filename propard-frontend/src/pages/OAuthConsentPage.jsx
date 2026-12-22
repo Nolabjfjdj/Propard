@@ -11,9 +11,17 @@ const scopeLabels = {
     title: 'Voir ta liste d’amis',
     description: 'Consulter les noms et pseudonymes de tes amis.'
   },
+  'friend_requests.read': {
+    title: 'Voir tes demandes d’ami',
+    description: 'Consulter les demandes d’amitié entrantes en attente.'
+  },
   'groups.read': {
     title: 'Voir tes groupes',
     description: 'Consulter les noms de tes groupes et ton rôle dans chacun.'
+  },
+  'knowledge.read': {
+    title: 'Consulter la documentation Propard',
+    description: 'Lire des extraits du code source public et des informations documentées sur Propard.'
   },
   offline_access: {
     title: 'Maintenir la connexion',
@@ -123,7 +131,11 @@ export default function OAuthConsentPage() {
               <strong>{request.client_name}</strong> souhaite accéder à certaines informations de ton compte Propard.
             </p>
             <div style={styles.destination}>
-              Destination après autorisation : <strong>{getRedirectHost(request.redirect_uri)}</strong>
+              <span>Destination après autorisation</span>
+              <strong style={styles.destinationHost}>{getRedirectHost(request.redirect_uri)}</strong>
+              {!request.redirect_uri_verified && (
+                <p style={styles.unverified}>Cette application n’est pas vérifiée par Propard. Vérifie soigneusement son identité avant d’autoriser.</p>
+              )}
             </div>
             <div style={styles.scopeList}>
               {(request.scopes || []).map(scope => {
@@ -213,6 +225,19 @@ const styles = {
     color: 'var(--text-secondary)',
     fontSize: 12,
     overflowWrap: 'anywhere'
+  },
+  destinationHost: {
+    display: 'block',
+    marginTop: 6,
+    fontSize: 18,
+    color: 'var(--text-primary)',
+    overflowWrap: 'anywhere'
+  },
+  unverified: {
+    margin: '10px 0 0',
+    color: 'var(--danger)',
+    fontWeight: 700,
+    lineHeight: 1.45
   },
   scopeList: {
     display: 'grid',
