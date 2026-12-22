@@ -726,7 +726,29 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
       details: { username: target.username }
     });
 
-    return res.json({ user: target });
+    let latestIp = null;
+    if (req.user.staffRole === 'owner') {
+      res.set('Cache-Control', 'no-store, private');
+      res.set('Pragma', 'no-cache');
+      const latestIpLog = await SecurityIpLog.findOne({ userId: target._id })
+        .sort({ createdAt: -1 })
+        .select('+encryptedIp createdAt')
+        .lean();
+
+      if (latestIpLog) {
+        latestIp = {
+          address: decryptIp(latestIpLog.encryptedIp),
+          recordedAt: latestIpLog.createdAt
+        };
+      }
+
+      await audit(req, 'security.ip_logs.viewed', {
+        targetUser: target._id,
+        details: { returnedCount: latestIp ? 1 : 0, source: 'account_lookup' }
+      });
+    }
+
+    return res.json({ user: target, ...(req.user.staffRole === 'owner' ? { latestIp } : {}) });
   } catch (error) {
     console.error('Staff user lookup failed:', error);
     return res.status(500).json({ error: 'Erreur serveur.' });
