@@ -56,6 +56,7 @@ export default function Chat({
   const [pollOpen, setPollOpen] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [awaitingAttachmentAck, setAwaitingAttachmentAck] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const pendingAttachmentIdsRef = useRef([]);
   const [editingId, setEditingId] = useState(null);
@@ -489,6 +490,7 @@ export default function Chat({
 
       if (senderId === myId && Array.isArray(msg.attachments) && msg.attachments.length) {
         pendingAttachmentIdsRef.current = [];
+        setPendingAttachments([]);
         setAwaitingAttachmentAck(false);
       }
 
@@ -695,6 +697,7 @@ export default function Chat({
       const pendingIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
       setAwaitingAttachmentAck(false);
+      setPendingAttachments([]);
       Promise.all(pendingIds.map(id =>
         api.delete(`/api/files/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -793,30 +796,30 @@ export default function Chat({
 
   const sendMessage = useCallback(async () => {
     const plaintext = input.trim();
+    const attachmentIds = pendingAttachments.map(file => file.id);
 
-    if (!plaintext) return false;
+    if (!plaintext && attachmentIds.length === 0) return false;
 
     if (!sharedKey) {
       setLoadError(
         'Chiffrement indisponible : la clé de chiffrement de votre ami n’est pas disponible.'
       );
-
-      setTimeout(() => {
-        setLoadError(null);
-      }, 4000);
-
+      setTimeout(() => setLoadError(null), 4000);
       return false;
     }
 
     try {
       const encryptedContent = await encryptMessage(sharedKey, plaintext);
-
+      if (attachmentIds.length) {
+        pendingAttachmentIdsRef.current = attachmentIds;
+        setAwaitingAttachmentAck(true);
+      }
       socket.emit('sendMessage', {
         receiverId: friend._id,
         content: encryptedContent,
+        ...(attachmentIds.length ? { attachmentIds } : {}),
         expiresIn: messageExpiry
       });
-
       setInput('');
       if (incomingDraftPending && initialDraft?.nonce) {
         try {
@@ -829,13 +832,10 @@ export default function Chat({
       return true;
     } catch (err) {
       console.error(err);
-
-      setLoadError(
-        'Impossible de chiffrer le message.'
-      );
+      setLoadError('Impossible de chiffrer le message.');
       return false;
     }
-  }, [input, sharedKey, friend?._id, messageExpiry, incomingDraftPending, initialDraft?.nonce, onInitialDraftSent]);
+  }, [input, pendingAttachments, sharedKey, friend?._id, messageExpiry, incomingDraftPending, initialDraft?.nonce, onInitialDraftSent]);
 
   useEffect(() => {
     if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey || initialDraftAppliedRef.current) return;
@@ -891,7 +891,7 @@ export default function Chat({
     return true;
   };
 
-  const handleFilesSelected = async files => {
+  const handleFilesSelected = async (files, options = {}) => {
     if (messageExpiry > 0) {
       setLoadError('Les messages éphémères sont actuellement limités au texte, sans pièce jointe.');
       return;
@@ -903,7 +903,6 @@ export default function Chat({
 
     const totalSize = files.reduce((total, file) => total + file.size, 0);
     const maxBatchSize = 2 * 1024 * 1024 * 1024;
-
     if (files.length > 10 || totalSize > maxBatchSize) {
       setLoadError('La sélection est limitée à 10 fichiers et 2 Go au total.');
       return;
@@ -911,7 +910,6 @@ export default function Chat({
 
     setUploadingFiles(true);
     setUploadProgress(0);
-
     const uploadedIds = [];
     const batchId = crypto.randomUUID();
     let completedBytes = 0;
@@ -927,34 +925,29 @@ export default function Chat({
           token,
           batchId,
           onProgress: progress => {
-            setUploadProgress(Math.min(
-              99,
-              Math.round((completedBytes + file.size * progress / 100) / totalSize * 100)
-            ));
+            setUploadProgress(Math.min(99, Math.round((completedBytes + file.size * progress / 100) / totalSize * 100)));
           }
         });
-
         uploadedIds.push(fileId);
         completedBytes += file.size;
       }
 
-      const encryptedContent = await encryptMessage(sharedKey, input.trim());
-
-      pendingAttachmentIdsRef.current = uploadedIds;
-      setAwaitingAttachmentAck(true);
-      socket.emit('sendMessage', {
-        receiverId: friend._id,
-        content: encryptedContent,
-        attachmentIds: uploadedIds
-      });
-
-      setInput('');
+      if (options.immediate) {
+        const encryptedContent = await encryptMessage(sharedKey, input.trim());
+        pendingAttachmentIdsRef.current = uploadedIds;
+        setAwaitingAttachmentAck(true);
+        socket.emit('sendMessage', { receiverId: friend._id, content: encryptedContent, attachmentIds: uploadedIds });
+        setInput('');
+      } else {
+        setPendingAttachments(previous => [
+          ...previous,
+          ...files.map((file, index) => ({ id: uploadedIds[index], name: file.name, size: file.size, type: file.type }))
+        ]);
+      }
     } catch (error) {
-      await Promise.all(uploadedIds.map(id =>
-        api.delete(`/api/files/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }).catch(() => {})
-      ));
+      await Promise.all(uploadedIds.map(id => api.delete(`/api/files/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {})));
       console.error('Erreur envoi fichiers:', error);
       setLoadError(error.response?.data?.error || error.message || 'Impossible d’envoyer les fichiers.');
     } finally {
@@ -1958,6 +1951,17 @@ export default function Chat({
           Brouillon reçu de ChatGPT, vérifie le message puis clique sur Envoyer.
         </div>
       )}
+       {pendingAttachments.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
+          {pendingAttachments.map(file => (
+            <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, maxWidth: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 9, background: 'var(--bg-tertiary)' }}>
+              <PropardIcon name="file" size={17} />
+              <span style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{file.name}</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{(file.size / 1024 / 1024).toFixed(2)} Mo</span>
+            </div>
+          ))}
+        </div>
+      )}
        <div style={styles.inputBar}>
         {isMobile ? (
           <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -2023,7 +2027,7 @@ export default function Chat({
         <button
           onClick={sendMessage}
           style={styles.btn}
-          disabled={!input.trim() || uploadingFiles || awaitingAttachmentAck}
+          disabled={(!input.trim() && pendingAttachments.length === 0) || uploadingFiles || awaitingAttachmentAck}
         >
           ➤
         </button>
