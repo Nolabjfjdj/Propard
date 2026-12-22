@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import React, { useRef } from 'react';
 
 export default function FileUploadButton({
@@ -31,7 +32,7 @@ export default function FileUploadButton({
         title="Joindre des fichiers"
         style={styles.button}
       >
-        {uploading ? progress + '%' : '📎'}
+        {uploading ? progress + '%' : <PropardIcon name="paperclip" size={18} />}
       </button>
     </>
   );
