@@ -728,6 +728,8 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
     });
 
     let latestIp = null;
+    let latestIps = { ipv4: null, ipv6: null };
+    let ipDecryptionFailed = false;
     if (req.user.staffRole === 'owner') {
       res.set('Cache-Control', 'no-store, private');
       res.set('Pragma', 'no-cache');
@@ -736,8 +738,6 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
         .select('+encryptedIp createdAt')
         .lean();
       const latestIpLog = latestIpLogs[0] || null;
-      const latestIps = { ipv4: null, ipv6: null };
-      let ipDecryptionFailed = false;
 
       for (const log of latestIpLogs) {
         const address = decryptIp(log.encryptedIp);
