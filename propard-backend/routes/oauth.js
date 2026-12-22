@@ -13,6 +13,8 @@ const authMiddleware = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 const { generateOpaqueToken, hashOpaqueToken } = require('../services/oauthCrypto');
+const { OAUTH_SUPPORTED_SCOPES } = require('../services/oauthScopes');
+const { isAllowedOAuthRedirectUri } = require('../services/oauthRedirectUris');
 const {
   createOAuthTokenService,
   parseScopeString,
@@ -21,7 +23,21 @@ const {
 
 const ISSUER = 'https://propard.site';
 const RESOURCE = 'https://propard.site/api/mcp';
-const SUPPORTED_SCOPES = ['profile.read', 'friends.read', 'friend_requests.read', 'groups.read', 'knowledge.read', 'offline_access'];
+const SUPPORTED_SCOPES = OAUTH_SUPPORTED_SCOPES;
+const OAUTH_CLIENT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+OAuthClient.updateMany(
+  { expiresAt: { $exists: false } },
+  { $set: { expiresAt: new Date(Date.now() + OAUTH_CLIENT_TTL_MS), lastUsedAt: null } }
+).catch(error => console.error('OAuth client TTL backfill failed:', error.message));
+
+async function touchOAuthClient(clientId) {
+  const now = new Date();
+  await OAuthClient.updateOne(
+    { clientId, disabledAt: null },
+    { $set: { lastUsedAt: now, expiresAt: new Date(now.getTime() + OAUTH_CLIENT_TTL_MS) } }
+  );
+}
 const TOKEN_SERVICE = createOAuthTokenService({
   OAuthClient,
   OAuthAuthorizationCode,
@@ -31,7 +47,7 @@ const TOKEN_SERVICE = createOAuthTokenService({
 
 const registrationLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 500,
+  max: 10,
   keyFn: req => `oauth-register:${getClientIp(req) || 'unknown'}`,
   message: 'Trop de demandes d’enregistrement OAuth.'
 });
@@ -43,7 +59,12 @@ const tokenLimiter = createRateLimiter({
   message: 'Trop de demandes de jetons OAuth.'
 });
 
-router.use(express.urlencoded({ extended: false, limit: '10kb' }));
+const authorizationLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  keyFn: req => `oauth-authorize:${getClientIp(req) || 'unknown'}`,
+  message: 'Trop de demandes d’autorisation OAuth.'
+});
 
 function noStore(res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -105,7 +126,7 @@ router.get('/.well-known/oauth-protected-resource/api/mcp', (req, res) => {
   });
 });
 
-router.post('/oauth/register', registrationLimiter, async (req, res) => {
+router.post('/oauth/register', express.urlencoded({ extended: false, limit: '10kb' }), registrationLimiter, async (req, res) => {
   noStore(res);
 
   try {
@@ -126,7 +147,7 @@ router.post('/oauth/register', registrationLimiter, async (req, res) => {
       !Array.isArray(redirectUris) ||
       redirectUris.length < 1 ||
       redirectUris.length > 20 ||
-      !redirectUris.every(validRedirectUri) ||
+      !redirectUris.every(uri => validRedirectUri(uri) && isAllowedOAuthRedirectUri(uri)) ||
       new Set(redirectUris).size !== redirectUris.length ||
       !Array.isArray(grantTypes) ||
       grantTypes.length !== 2 ||
@@ -152,7 +173,9 @@ router.post('/oauth/register', registrationLimiter, async (req, res) => {
       grantTypes,
       responseTypes,
       scopes,
-      disabledAt: null
+      disabledAt: null,
+      lastUsedAt: null,
+      expiresAt: new Date(Date.now() + OAUTH_CLIENT_TTL_MS)
     });
 
     return res.status(201).json({
@@ -170,7 +193,7 @@ router.post('/oauth/register', registrationLimiter, async (req, res) => {
   }
 });
 
-router.get('/oauth/authorize', async (req, res) => {
+router.get('/oauth/authorize', authorizationLimiter, async (req, res) => {
   noStore(res);
 
   try {
@@ -189,6 +212,7 @@ router.get('/oauth/authorize', async (req, res) => {
       responseType !== 'code' ||
       typeof clientId !== 'string' ||
       !validRedirectUri(redirectUri) ||
+      !isAllowedOAuthRedirectUri(redirectUri) ||
       typeof state !== 'string' ||
       state.length < 1 ||
       state.length > 512 ||
@@ -231,6 +255,7 @@ router.get('/oauth/authorize', async (req, res) => {
       createdAt: now
     });
 
+    await touchOAuthClient(clientId);
     return res.redirect(302, `${ISSUER}/oauth/consent?request_id=${encodeURIComponent(requestId)}`);
   } catch (error) {
     console.error('OAuth authorization request failed:', error.message);
@@ -265,13 +290,14 @@ router.get('/oauth/authorize/request/:requestId', authMiddleware, async (req, re
       disabledAt: null
     });
 
-    if (!client || !client.redirectUris.includes(request.redirectUri)) {
+    if (!client || !client.redirectUris.includes(request.redirectUri) || !isAllowedOAuthRedirectUri(request.redirectUri)) {
       return res.status(400).json({ error: 'invalid_client' });
     }
 
     return res.json({
       client_name: client.clientName,
       redirect_uri: request.redirectUri,
+      redirect_uri_verified: isAllowedOAuthRedirectUri(request.redirectUri),
       scopes: request.scopes,
       expires_at: request.expiresAt
     });
@@ -383,7 +409,7 @@ router.post('/oauth/authorize/deny', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/oauth/token', tokenLimiter, async (req, res) => {
+router.post('/oauth/token', express.urlencoded({ extended: false, limit: '10kb' }), tokenLimiter, async (req, res) => {
   noStore(res);
 
   try {
@@ -417,6 +443,7 @@ router.post('/oauth/token', tokenLimiter, async (req, res) => {
       return res.status(400).json({ error: 'unsupported_grant_type' });
     }
 
+    await touchOAuthClient(clientId);
     return res.json(tokens);
   } catch (error) {
     const status = error.status || 400;
@@ -426,7 +453,7 @@ router.post('/oauth/token', tokenLimiter, async (req, res) => {
   }
 });
 
-router.post('/oauth/revoke', tokenLimiter, async (req, res) => {
+router.post('/oauth/revoke', express.urlencoded({ extended: false, limit: '10kb' }), tokenLimiter, async (req, res) => {
   noStore(res);
 
   try {
