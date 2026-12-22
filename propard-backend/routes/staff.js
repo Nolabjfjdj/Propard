@@ -485,7 +485,7 @@ router.post('/account-help/requests/:id/recovery-code', requireStaffRole('suppor
       return res.status(400).json({ error: 'Demande invalide.' });
     }
     const supportRequest = await SupportRequest.findById(req.params.id);
-    if (!supportRequest || supportRequest.kind !== 'password_reset') {
+    if (!supportRequest || !['password_reset', 'login_code'].includes(supportRequest.kind)) {
       return res.status(404).json({ error: 'Demande de récupération introuvable.' });
     }
     if (!supportRequest.userId) {
@@ -507,12 +507,17 @@ router.post('/account-help/requests/:id/recovery-code', requireStaffRole('suppor
     ) {
       return res.status(503).json({ error: 'Le service de récupération n’est pas configuré côté serveur.' });
     }
-    const token = crypto.randomBytes(32).toString('base64url');
+    const isLoginCode = supportRequest.kind === 'login_code';
+    const token = isLoginCode
+      ? crypto.randomInt(10000000, 100000000).toString()
+      : crypto.randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    target.passwordResetTokenHash = hashToken(token);
-    target.passwordResetExpiresAt = expiresAt;
-    target.passwordResetIssuedBy = req.user.id;
-    await target.save();
+    if (!isLoginCode) {
+      target.passwordResetTokenHash = hashToken(token);
+      target.passwordResetExpiresAt = expiresAt;
+      target.passwordResetIssuedBy = req.user.id;
+      await target.save();
+    }
 
     const key = crypto.createHash('sha256').update(recoveryCodeSecret).digest();
     const iv = crypto.randomBytes(12);
@@ -523,15 +528,23 @@ router.post('/account-help/requests/:id/recovery-code', requireStaffRole('suppor
     supportRequest.status = 'in_progress';
     supportRequest.updatedAt = new Date();
     supportRequest.handledBy = req.user.id;
-    supportRequest.staffReply = 'Ta demande a été acceptée. Un code de récupération temporaire est disponible dans le suivi de ta demande. Il expire dans 15 minutes.';
+    supportRequest.staffReply = isLoginCode
+      ? 'Ta demande a été acceptée. Un code de connexion temporaire est disponible dans le suivi sécurisé de ta demande. Il est utilisable une seule fois et expire dans 15 minutes.'
+      : 'Ta demande a été acceptée. Un code de récupération temporaire est disponible dans le suivi de ta demande. Il expire dans 15 minutes.';
     supportRequest.staffReplyAt = new Date();
     await supportRequest.save();
 
-    await audit(req, 'account_help.recovery_code_issued', {
+    await audit(req, isLoginCode ? 'account_help.login_code_issued' : 'account_help.recovery_code_issued', {
       targetUser: target._id,
       details: { requestId: supportRequest._id.toString(), expiresAt }
     });
-    return res.json({ success: true, expiresAt, message: 'Code créé. Le demandeur peut le consulter depuis le suivi sécurisé de sa demande.' });
+    return res.json({
+      success: true,
+      expiresAt,
+      message: isLoginCode
+        ? 'Code de connexion créé. Le demandeur peut le consulter depuis le suivi sécurisé de sa demande.'
+        : 'Code créé. Le demandeur peut le consulter depuis le suivi sécurisé de sa demande.'
+    });
   } catch (error) {
     console.error('Account-help recovery code creation failed:', error);
     return res.status(500).json({ error: 'Impossible de créer le code de récupération.' });

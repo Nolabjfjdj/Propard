@@ -15,6 +15,8 @@ export default function AuthPage({ mode }) {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [passkeyLoginRequired, setPasskeyLoginRequired] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState('');
+  const [staffLoginCode, setStaffLoginCode] = useState('');
+  const [staffLoginMode, setStaffLoginMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [captchaRequired, setCaptchaRequired] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
@@ -89,6 +91,7 @@ export default function AuthPage({ mode }) {
   };
 
   const openHelp = kind => {
+    setStaffLoginMode(false);
     setHelpType(kind);
     setHelpUsername(username.trim());
     setHelpMessage('');
@@ -268,6 +271,44 @@ export default function AuthPage({ mode }) {
     }
   };
 
+
+  const handleStaffLoginCode = async () => {
+    if (!username.trim() || !/^[0-9]{8}$/.test(staffLoginCode.trim())) {
+      setError('Entre ton pseudo et le code de connexion à 8 chiffres.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api.post('/api/auth/login-code', {
+        username: username.trim(),
+        code: staffLoginCode.trim(),
+        ...(captchaToken ? { captchaToken } : {})
+      });
+      await login(response.data.user, response.data.token, null, '');
+      localStorage.setItem('propard_has_logged_in', 'true');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {
+          destination = '/';
+        }
+      }
+      window.location.href = destination;
+    } catch (err) {
+      const requiresCaptcha = err.response?.data?.captchaRequired === true;
+      if (requiresCaptcha) setCaptchaRequired(true);
+      setError(err.response?.data?.error || 'Code de connexion invalide ou expiré.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div style={styles.page}>
       <button onClick={toggleTheme} style={styles.themeBtn}>
@@ -308,36 +349,40 @@ export default function AuthPage({ mode }) {
             }
           />
 
-          <div style={{ position: 'relative' }}>
-            <input
-              style={{
-                ...styles.input,
-                width: '100%',
-                paddingRight: '44px'
-              }}
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Mot de passe"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              onKeyDown={e =>
-                e.key === 'Enter' && handleSubmit()
-              }
-            />
+          {!staffLoginMode && (
+            <div style={{ position: 'relative' }}>
+              <input
+                style={{
+                  ...styles.input,
+                  width: '100%',
+                  paddingRight: '44px'
+                }}
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Mot de passe"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                onKeyDown={e =>
+                  e.key === 'Enter' && handleSubmit()
+                }
+              />
 
-            <button
-              style={styles.eyeBtn}
-              onClick={() =>
-                setShowPassword(!showPassword)
-              }
-              type="button"
-            >
-              {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
-            </button>
-          </div>
+              <button
+                style={styles.eyeBtn}
+                onClick={() =>
+                  setShowPassword(!showPassword)
+                }
+                type="button"
+              >
+                {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
+              </button>
+            </div>
+          )}
 
           {mode === 'login' && (
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 13, marginTop: -2 }}>
               <button type="button" style={styles.helpLink} onClick={() => openHelp('password_reset')}>Mot de passe oublié ?</button>
+              <button type="button" style={styles.helpLink} onClick={() => openHelp('login_code')}>Obtenir un code de connexion</button>
+              <button type="button" style={styles.helpLink} onClick={() => setStaffLoginMode(value => !value)}>{staffLoginMode ? 'Utiliser mon mot de passe' : 'J’ai un code de connexion'}</button>
               <button type="button" style={styles.helpLink} onClick={() => openHelp('support')}>Contacter le support</button>
             </div>
           )}
@@ -413,6 +458,22 @@ export default function AuthPage({ mode }) {
             </p>
           )}
 
+          {mode === 'login' && staffLoginMode && (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <input
+                style={styles.input}
+                value={staffLoginCode}
+                onChange={event => setStaffLoginCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                placeholder="Code de connexion à 8 chiffres"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+              />
+              <button type="button" style={styles.btn} onClick={handleStaffLoginCode} disabled={loading}>
+                {loading ? 'Connexion…' : 'Se connecter avec le code'}
+              </button>
+            </div>
+          )}
+
           {mode === 'login' && recoveryMode && (
             <div style={{ display: 'grid', gap: 8 }}>
               <input
@@ -428,20 +489,22 @@ export default function AuthPage({ mode }) {
             </div>
           )}
 
-          <button
-            style={{
-              ...styles.btn,
-              opacity: loading ? 0.7 : 1
-            }}
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading
-              ? '...'
-              : mode === 'login'
-                ? 'Se connecter'
-                : "S'inscrire"}
-          </button>
+          {!staffLoginMode && (
+            <button
+              style={{
+                ...styles.btn,
+                opacity: loading ? 0.7 : 1
+              }}
+              onClick={handleSubmit}
+              disabled={loading}
+            >
+              {loading
+                ? '...'
+                : mode === 'login'
+                  ? 'Se connecter'
+                  : "S'inscrire"}
+            </button>
+          )}
         </div>
 
         <p style={styles.switchText}>
@@ -471,24 +534,24 @@ export default function AuthPage({ mode }) {
           <form style={styles.helpModal} onSubmit={submitHelp}>
             <button type="button" aria-label="Fermer" style={styles.modalClose} onClick={() => setHelpOpen(false)}>×</button>
             <h2 style={{ marginTop: 0, color: 'var(--text-primary)' }}>
-              {helpType === 'password_reset' ? 'Mot de passe oublié' : 'Contacter le support'}
+              {helpType === 'password_reset' ? 'Mot de passe oublié' : helpType === 'login_code' ? 'Obtenir un code de connexion' : 'Contacter le support'}
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5 }}>
               Ta demande sera visible dans le panneau du personnel Propard. Aucun e-mail ne sera envoyé.
-              {helpType === 'password_reset' ? ' Le personnel vérifiera les informations avant de fournir un code temporaire.' : ''}
+              {helpType === 'password_reset' ? ' Le personnel vérifiera les informations avant de fournir un code temporaire de réinitialisation.' : helpType === 'login_code' ? ' Le personnel vérifiera ta demande avant de fournir un code à usage unique, valable 15 minutes. Il permettra de te connecter sans modifier ton mot de passe.' : ''}
             </p>
             <label style={styles.helpLabel}>Pseudo Propard
               <input style={styles.input} value={helpUsername} onChange={event => setHelpUsername(event.target.value)} minLength={3} maxLength={20} autoComplete="username" required />
             </label>
             <label style={styles.helpLabel}>
-              {helpType === 'password_reset' ? 'Explique pourquoi tu es le propriétaire de ce compte' : 'Explique ta demande au support et comment vérifier que le compte est bien le tien'}
+              {helpType === 'password_reset' ? 'Explique pourquoi tu es le propriétaire de ce compte' : helpType === 'login_code' ? 'Explique pourquoi tu as besoin d’un code de connexion et comment vérifier que le compte est bien le tien' : 'Explique ta demande au support et comment vérifier que le compte est bien le tien'}
               <textarea
                 style={{ ...styles.input, minHeight: 130, resize: 'vertical', fontFamily: 'inherit' }}
                 value={helpMessage}
                 onChange={event => setHelpMessage(event.target.value)}
                 minLength={20}
                 maxLength={1500}
-                placeholder={helpType === 'password_reset' ? 'Donne des détails permettant au personnel de vérifier que le compte t’appartient. Ne donne jamais ton ancien mot de passe.' : 'Décris le problème et ajoute des détails permettant de vérifier ton lien avec le compte si nécessaire.'}
+                placeholder={helpType === 'password_reset' ? 'Donne des détails permettant au personnel de vérifier que le compte t’appartient. Ne donne jamais ton ancien mot de passe.' : helpType === 'login_code' ? 'Donne des détails permettant au personnel de vérifier que le compte t’appartient. Ne donne jamais ton mot de passe.' : 'Décris le problème et ajoute des détails permettant de vérifier ton lien avec le compte si nécessaire.'}
                 required
               />
             </label>

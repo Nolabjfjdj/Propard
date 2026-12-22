@@ -63,10 +63,10 @@ export default function AccountHelpStatusPage() {
             <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{result.staffReply || 'Le personnel n’a pas encore répondu. Consulte à nouveau cette page plus tard.'}</p>
             {result.recoveryCode && (
               <div style={{ padding: 12, borderRadius: 8, border: '1px solid var(--accent)' }}>
-                <strong>Ton code de récupération (expire le {new Date(result.recoveryCodeExpiresAt).toLocaleString()})</strong>
+                <strong>{result.kind === 'login_code' ? 'Ton code de connexion' : 'Ton code de récupération'} (expire le {new Date(result.recoveryCodeExpiresAt).toLocaleString()})</strong>
                 <code style={{ display: 'block', margin: '10px 0', overflowWrap: 'anywhere', userSelect: 'all' }}>{result.recoveryCode}</code>
                 <button type="button" onClick={() => navigator.clipboard?.writeText(result.recoveryCode)} style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-tertiary)', color: 'var(--text-primary)' }}>Copier le code</button>
-                <p>Ouvre ensuite <a href="/password-reset" style={{ color: 'var(--accent)' }}>/password-reset</a> pour choisir un nouveau mot de passe. Ne partage pas ce code.</p>
+                <p>{result.kind === 'login_code' ? 'Retourne à la page de connexion, saisis ton pseudo et ce code. Il ne peut être utilisé qu’une seule fois et ne modifie pas ton mot de passe.' : <>Ouvre ensuite <a href="/password-reset" style={{ color: 'var(--accent)' }}>/password-reset</a> pour choisir un nouveau mot de passe. Ne partage pas ce code.</>}</p>
               </div>
             )}
           </section>

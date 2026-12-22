@@ -234,6 +234,14 @@ async function recordIssuedSession(userId, token, req, eventType = 'password_log
 const escapeRegExp = value =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const loginCodeLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyFn: req => `login-code:${getClientIp(req) || 'unknown'}`,
+  message: 'Trop de tentatives avec un code de connexion. Réessaie plus tard.',
+  captcha: true
+});
+
 const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -276,7 +284,7 @@ router.post('/account-help', accountHelpLimiter, async (req, res) => {
     if (normalizedUsername.length < 3 || normalizedUsername.length > 20) {
       return res.status(400).json({ error: 'Entre un pseudo Propard valide de 3 à 20 caractères.' });
     }
-    if (!['password_reset', 'support'].includes(kind)) {
+    if (!['password_reset', 'login_code', 'support'].includes(kind)) {
       return res.status(400).json({ error: 'Type de demande invalide.' });
     }
     if (normalizedMessage.length < 20 || normalizedMessage.length > 1500) {
@@ -571,6 +579,102 @@ router.post('/login', loginRateLimiter, async (req, res) => {
   }
 });
 
+
+
+router.post('/login-code', loginCodeLimiter, async (req, res) => {
+  try {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    if (username.length < 3 || username.length > 64 || !/^[0-9]{8}$/.test(code)) {
+      return res.status(400).json({ error: 'Pseudo ou code de connexion invalide.' });
+    }
+
+    const usernamePattern = escapeRegExp(username);
+    const user = await User.findOne({
+      $or: [
+        { username: { $regex: new RegExp('^' + usernamePattern + '$', 'i') } },
+        { realUsername: { $regex: new RegExp('^' + usernamePattern + '$', 'i') } }
+      ]
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Pseudo ou code de connexion incorrect.' });
+    }
+
+    const now = new Date();
+    if (user.bannedAt && user.banExpiresAt && user.banExpiresAt <= now) {
+      user.bannedAt = null;
+      user.banExpiresAt = null;
+      user.banReason = null;
+      user.sessionVersion += 1;
+      await user.save();
+    } else if (user.bannedAt) {
+      return res.status(403).json({ error: 'Ce compte a été banni de Propard.' });
+    }
+
+    const requests = await SupportRequest.find({
+      userId: user._id,
+      kind: 'login_code',
+      recoveryCodeExpiresAt: { $gt: now },
+      recoveryCodeEncrypted: { $ne: null }
+    }).select('+recoveryCodeEncrypted').sort({ createdAt: -1 }).limit(10);
+
+    const matchingRequest = requests.find(request => {
+      const expected = decryptRecoveryCode(request.recoveryCodeEncrypted);
+      if (!expected) return false;
+      const suppliedBuffer = Buffer.from(code, 'utf8');
+      const expectedBuffer = Buffer.from(expected, 'utf8');
+      return suppliedBuffer.length === expectedBuffer.length &&
+        crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
+    });
+
+    if (!matchingRequest) {
+      return res.status(400).json({ error: 'Pseudo ou code de connexion incorrect ou expiré.' });
+    }
+
+    const consumed = await SupportRequest.findOneAndUpdate({
+      _id: matchingRequest._id,
+      recoveryCodeEncrypted: matchingRequest.recoveryCodeEncrypted,
+      recoveryCodeExpiresAt: { $gt: now }
+    }, {
+      $set: {
+        recoveryCodeEncrypted: null,
+        recoveryCodeExpiresAt: null,
+        status: 'resolved',
+        updatedAt: now
+      }
+    }, { new: true });
+
+    if (!consumed) {
+      return res.status(400).json({ error: 'Ce code a déjà été utilisé ou a expiré.' });
+    }
+
+    const token = signToken(user);
+    await recordIssuedSession(user._id, token, req, 'staff_login_code');
+    const deletionExpiresAt = user.pendingDeletionAt
+      ? new Date(user.pendingDeletionAt.getTime() + THIRTY_DAYS_MS)
+      : null;
+
+    return res.json({
+      message: 'Connexion réussie',
+      token,
+      user: {
+        id: user._id,
+        username: user.username,
+        displayName: user.displayName,
+        statusMessage: user.statusMessage,
+        avatar: user.avatar,
+        ipAlias: user.ipAlias,
+        publicKey: user.publicKey,
+        pendingDeletion: !!user.pendingDeletionAt,
+        deletionExpiresAt
+      }
+    });
+  } catch (error) {
+    console.error('Staff login code authentication failed:', error);
+    return res.status(500).json({ error: 'Impossible de se connecter avec ce code.' });
+  }
+});
 
 router.get('/sessions', authMiddleware, sessionReadLimiter, async (req, res) => {
   try {
