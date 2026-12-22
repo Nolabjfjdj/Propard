@@ -12,14 +12,16 @@ export default function GlobalAnnouncement() {
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState('');
 
-  const loadAnnouncement = useCallback(async () => {
+  const loadAnnouncement = useCallback(async (silent = false) => {
     if (!user || !token) {
       setAnnouncement(null);
       return;
     }
 
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       setError('');
 
       const response = await api.get(
@@ -31,9 +33,20 @@ export default function GlobalAnnouncement() {
         }
       );
 
-      setAnnouncement(
-        response.data?.announcement || null
-      );
+      const nextAnnouncement = response.data?.announcement || null;
+
+      setAnnouncement(currentAnnouncement => {
+        if (
+          currentAnnouncement?._id &&
+          nextAnnouncement?._id === currentAnnouncement._id &&
+          currentAnnouncement.title === nextAnnouncement.title &&
+          currentAnnouncement.message === nextAnnouncement.message
+        ) {
+          return currentAnnouncement;
+        }
+
+        return nextAnnouncement;
+      });
 
     } catch (err) {
       console.error(
@@ -41,7 +54,9 @@ export default function GlobalAnnouncement() {
         err
       );
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [user, token]);
 
@@ -54,14 +69,12 @@ export default function GlobalAnnouncement() {
     loadAnnouncement();
 
     /*
-     * Vérification régulière.
-     *
-     * Cela permet aux utilisateurs déjà connectés de voir
-     * une nouvelle annonce sans avoir besoin de recharger
-     * la page.
+     * Vérification régulière en arrière-plan.
+     * Les actualisations silencieuses ne doivent pas masquer
+     * l'annonce ni réinitialiser sa position de lecture.
      */
     const interval = setInterval(
-      loadAnnouncement,
+      () => loadAnnouncement(true),
       5000
     );
 
