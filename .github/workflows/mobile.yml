@@ -36,10 +36,10 @@ jobs:
           java-version: '21'
 
       - name: Installer les dépendances du frontend
-        run: npm install
+        run: npm ci
 
-      - name: Installer Capacitor
-        run: npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/ios@8 @capacitor/push-notifications@8
+      - name: Installer les outils natifs Capacitor verrouillés
+        run: npm install --no-save --package-lock=false @capacitor/cli@8.1.2 @capacitor/android@8.1.2 @capacitor/ios@8.1.2
 
       - name: Créer la configuration Capacitor
         run: |
@@ -205,7 +205,7 @@ jobs:
           cache-dependency-path: propard-backend/package-lock.json
 
       - name: Installer les dépendances backend
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Vérifier la syntaxe JavaScript
         run: find . -type d -name node_modules -prune -o -type f -name '*.js' -print0 | xargs -0 -n1 node --check
