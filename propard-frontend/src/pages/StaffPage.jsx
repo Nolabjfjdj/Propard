@@ -778,13 +778,26 @@ export default function StaffPage() {
               <div>Rôle : {lookupResult.staffRole || 'user'} · {lookupResult.bannedAt ? 'Compte banni' : 'Non banni'}</div>
               {staffRole === 'owner' && (
                 <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-tertiary)' }}>
-                  <strong>Dernière adresse IP de connexion</strong>
-                  <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
-                    {lookupResult.latestIp?.address || (lookupResult.latestIp?.decryptionFailed ? 'Une adresse IP est enregistrée, mais son déchiffrement a échoué.' : 'Aucune adresse IP enregistrée')}
-                  </div>
-                  {lookupResult.latestIp?.recordedAt && (
-                    <small style={{ display: 'block', marginTop: 4, color: 'var(--text-secondary)' }}>
-                      Enregistrée le {new Date(lookupResult.latestIp.recordedAt).toLocaleString()}
+                  <strong>Adresses IP de connexion</strong>
+                  {[
+                    ['IPv4', lookupResult.latestIps?.ipv4],
+                    ['IPv6', lookupResult.latestIps?.ipv6]
+                  ].map(([label, entry]) => (
+                    <div key={label} style={{ marginTop: 6 }}>
+                      <strong>{label} :</strong>
+                      <div style={{ overflowWrap: 'anywhere' }}>
+                        {entry?.address || 'Aucune adresse enregistrée'}
+                      </div>
+                      {entry?.recordedAt && (
+                        <small style={{ display: 'block', marginTop: 2, color: 'var(--text-secondary)' }}>
+                          Dernière connexion : {new Date(entry.recordedAt).toLocaleString()}
+                        </small>
+                      )}
+                    </div>
+                  ))}
+                  {lookupResult.ipDecryptionFailed && (
+                    <small style={{ display: 'block', marginTop: 6, color: 'var(--text-secondary)' }}>
+                      Certaines anciennes adresses IP n’ont pas pu être déchiffrées.
                     </small>
                   )}
                 </div>
