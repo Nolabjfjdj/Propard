@@ -10,6 +10,7 @@ const { roleLevel } = require('../middleware/staffRoles');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 const { isSoleOwner } = require('../utils/staffAllowlist');
+const { revokeAllSessions } = require('../services/sessionRevocation');
 
 function requireSoleOwner(req, res, next) {
   if (req.user?.staffRole !== 'owner' || !isSoleOwner(req.user.id)) {
@@ -96,8 +97,7 @@ router.post('/reset-password', authMiddleware, requireSoleOwner, adminSensitiveL
     const e2eeBackupCleared = Boolean(user.e2eeKeyBackup);
     user.password = await bcrypt.hash(newPassword, 10);
     if (e2eeBackupCleared) user.e2eeKeyBackup = null;
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    user.activeSessions = [];
+    await revokeAllSessions(user);
     await user.save();
 
     const disconnectUserSockets = req.app.get('disconnectUserSockets');
