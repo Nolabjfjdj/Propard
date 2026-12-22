@@ -1,14 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from './context/AuthContext';
 import AuthPage from './pages/AuthPage';
+import LandingPage from './pages/LandingPage';
 const AppPage = lazy(() => import('./pages/AppPage'));
 import HelpPage from './pages/HelpPage';
 import ContactPage from './pages/ContactPage';
 import AdminPage from './pages/AdminPage';
 import StaffPage from './pages/StaffPage';
 import PasswordResetPage from './pages/PasswordResetPage';
+import OAuthConsentPage from './pages/OAuthConsentPage';
 import AccountHelpStatusPage from './pages/AccountHelpStatusPage';
 import SupportConversationPage from './pages/SupportConversationPage';
+import ChatGPTComposePage from './pages/ChatGPTComposePage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
 import CopyrightPage from './pages/CopyrightPage';
@@ -171,24 +174,20 @@ export default function App() {
   useEffect(() => {
     if (loading) return;
 
-    if (path === '/' && !user) {
-      const hasLoggedInBefore =
-        localStorage.getItem('propard_has_logged_in') === 'true';
-
-      const destination = hasLoggedInBefore
-        ? '/login'
-        : '/register';
-
-      if (path !== destination) {
-        window.history.replaceState({}, '', destination);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      }
-
-      return;
-    }
-
     if ((path === '/login' || path === '/register') && user) {
-      window.history.replaceState({}, '', '/');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {
+          destination = '/';
+        }
+      }
+      window.history.replaceState({}, '', destination);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   }, [loading, user, path]);
@@ -230,6 +229,21 @@ export default function App() {
     }
 
     return <AuthPage mode="register" />;
+  }
+
+  if (path === '/chatgpt/compose') {
+    return <ChatGPTComposePage />;
+  }
+
+  if (path === '/oauth/consent') {
+    if (!user) {
+      const returnTo = window.location.pathname + window.location.search;
+      window.history.replaceState({}, '', `/login?returnTo=${encodeURIComponent(returnTo)}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return null;
+    }
+
+    return <OAuthConsentPage />;
   }
 
   const aiRoute = /^\/ai(?:\/([^/]+))?\/?$/.exec(path);
@@ -377,7 +391,7 @@ export default function App() {
       );
     }
 
-    return null;
+    return <LandingPage />;
   }
 
   return (

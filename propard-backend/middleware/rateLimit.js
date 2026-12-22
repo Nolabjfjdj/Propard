@@ -78,11 +78,12 @@ function createRateLimiter({ windowMs, max, keyFn, message, captcha = false, res
 }
 
 // Nettoyage des compteurs après expiration de leur fenêtre réelle.
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [key, bucket] of buckets) {
     if (now - bucket.start > bucket.windowMs) buckets.delete(key);
   }
 }, 5 * 60 * 1000);
+cleanupInterval.unref?.();
 
 module.exports = { createRateLimiter, verifyTurnstile };

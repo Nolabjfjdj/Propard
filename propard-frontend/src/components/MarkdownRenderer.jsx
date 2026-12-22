@@ -7,6 +7,7 @@ const safeHref = value => {
 };
 
 function renderInline(text, prefix = 'i') {
+  const isImageUrl = url => /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(url);
   const tick = String.fromCharCode(96);
   const pattern = new RegExp('(https?:\\/\\/[^\\s<>{}]+|\\[[^\\]]+\\]\\([^)]+\\)|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*]+\\*|_[^_]+_|' + tick + '[^' + tick + ']+' + tick + ')', 'g');
   return String(text).split(pattern).map((part, index) => {
@@ -19,7 +20,7 @@ function renderInline(text, prefix = 'i') {
         trailing = url.slice(-1) + trailing;
         url = url.slice(0, -1);
       }
-      return <React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{trailing}</React.Fragment>;
+      return <React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{trailing}{isImageUrl(url) && <img src={url} alt="Aperçu de l’image" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 8 }} />}</React.Fragment>;
     }
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {

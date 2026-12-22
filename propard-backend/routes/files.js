@@ -16,6 +16,7 @@ const {
   headStoredObject
 } = require('../services/filebase');
 const { deleteMessageAttachments } = require('../services/fileCleanup');
+const { withUserFileStorageQuota } = require('../services/fileStorageQuota');
 
 const CHUNK_SIZE = 8 * 1024 * 1024;
 const IMAGE_MAX_SIZE = 50 * 1024 * 1024;
@@ -373,8 +374,7 @@ router.post('/uploads', uploadRateLimit, async (req, res) => {
     }
 
     const storageId = selectFilebaseStorageId();
-
-    const file = await FileAttachment.create({
+    const reservation = await withUserFileStorageQuota(req.user.id, originalSize, () => FileAttachment.create({
       sender: req.user.id,
       scope,
       category,
@@ -396,8 +396,21 @@ router.post('/uploads', uploadRateLimit, async (req, res) => {
       })),
       status: 'uploading',
       uploadExpiresAt: new Date(Date.now() + 60 * 60 * 1000)
-    });
+    }));
 
+    if (!reservation.allowed) {
+      if (reservation.reason === 'busy') {
+        res.setHeader('Retry-After', '2');
+        return res.status(503).json({ error: 'Une autre préparation de fichier est en cours pour ton compte. Réessaie dans quelques secondes.' });
+      }
+      return res.status(413).json({
+        error: 'Ton quota de stockage personnel est atteint.',
+        usedBytes: reservation.usedBytes,
+        limitBytes: reservation.limitBytes
+      });
+    }
+
+    const file = reservation.result;
     res.status(201).json({
       fileId: file._id.toString(),
       storageId,

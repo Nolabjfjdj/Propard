@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "propard",
+  "version": "1.0.0",
+  "description": "Connect ChatGPT to your Propard account through secure, read-only tools.",
+  "author": {
+    "name": "Propard",
+    "email": "support@propard.site",
+    "url": "https://propard.site"
+  },
+  "homepage": "https://propard.site",
+  "repository": "https://github.com/Nolabjfjdj/Propard",
+  "keywords": [
+    "propard",
+    "social",
+    "friends",
+    "groups",
+    "profile"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Propard",
+        "shortDescription": "Consulte ton profil, tes amis et tes groupes Propard.",
+        "longDescription": "Connecte ton compte Propard à ChatGPT avec une autorisation OAuth explicite. Les outils sont en lecture seule et permettent de consulter ton profil, ta liste d'amis et tes groupes. Les messages privés, les messages de groupe, les fichiers et les clés E2EE ne sont pas accessibles.",
+        "developerName": "Propard",
+        "category": "Productivity",
+        "capabilities": [
+          "Read"
+        ],
+        "websiteURL": "https://propard.site",
+        "privacyPolicyURL": "https://propard.site/privacy",
+        "termsOfServiceURL": "https://propard.site/terms",
+        "defaultPrompt": [
+          "Utilise Propard pour consulter les informations de mon profil.",
+          "Affiche ma liste d'amis Propard.",
+          "Affiche les groupes Propard auxquels je participe."
+        ],
+        "brandColor": "#5b8af0",
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
+      }
+    }
+  }
+}

@@ -20,7 +20,10 @@ const vaultReadLimiter = createRateLimiter({
   message: 'Trop de consultations du coffre-fort. Réessaie plus tard.'
 });
 
-const isBase64 = value => typeof value === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(value);
+const isBase64 = value => {
+  if (typeof value !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return false;
+  return Buffer.from(value, 'base64').toString('base64') === value;
+};
 
 router.get('/', vaultReadLimiter, async (req, res) => {
   try {
@@ -35,10 +38,11 @@ router.get('/', vaultReadLimiter, async (req, res) => {
 
 router.put('/', vaultLimiter, async (req, res) => {
   try {
-    const { version, salt, iv, ciphertext, revision } = req.body || {};
+    const { version, salt, iv, ciphertext, revision, vaultRevision } = req.body || {};
     if (
-      version !== 1 ||
+      version !== 2 ||
       !Number.isSafeInteger(revision) || revision < 0 ||
+      !Number.isSafeInteger(vaultRevision) || vaultRevision !== revision + 1 ||
       !isBase64(salt) ||
       Buffer.from(salt, 'base64').length !== 16 ||
       !isBase64(iv) ||
@@ -60,8 +64,8 @@ router.put('/', vaultLimiter, async (req, res) => {
 
     const updatedAt = new Date();
     const nextVault = {
-      version: 1,
-      revision: currentRevision + 1,
+      version: 2,
+      revision: vaultRevision,
       salt,
       iv,
       ciphertext,

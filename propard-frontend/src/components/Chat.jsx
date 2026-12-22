@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useRef } from 'react';
+import PropardIcon from './PropardIcon';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import api from '../utils/api';
 import socket from '../socket';
 import VoiceCall from './VoiceCall';
@@ -30,13 +31,27 @@ export default function Chat({
   hideFriendIps,
   hideIp = false,
   onGrabStart,
-  grabbedMessageId
+  grabbedMessageId,
+  readReceiptsEnabled = true,
+  initialDraft = null,
+  onInitialDraftSent
 }) {
   const [messages, setMessages] = useState([]);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [showComposerMenu, setShowComposerMenu] = useState(false);
+  const [showConversationToolsMenu, setShowConversationToolsMenu] = useState(false);
+
+  useEffect(() => {
+    const updateMobile = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', updateMobile);
+    return () => window.removeEventListener('resize', updateMobile);
+  }, []);
   const reactionNotificationAudioRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [input, setInput] = useState('');
+  const [incomingDraftPending, setIncomingDraftPending] = useState(false);
+  const initialDraftAppliedRef = useRef(false);
   const [messageExpiry, setMessageExpiry] = useState(0);
   const [pollOpen, setPollOpen] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
@@ -544,6 +559,20 @@ export default function Chat({
       );
     };
 
+    const handleMessagesRead = data => {
+      if (
+        data?.readerId?.toString() !== normalize(friend._id) ||
+        !Array.isArray(data.messageIds)
+      ) return;
+
+      const readIds = new Set(data.messageIds.map(id => id.toString()));
+      setMessages(prev => prev.map(message =>
+        readIds.has(message._id?.toString())
+          ? { ...message, read: true, readReceiptSent: true }
+          : message
+      ));
+    };
+
     const handleEdited = async ({ messageId, content }) => {
       if (!messageId || !content) return;
 
@@ -597,6 +626,8 @@ export default function Chat({
       'messageSent',
       handleNewMessage
     );
+
+    socket.on('messagesRead', handleMessagesRead);
 
     const handleReactionsUpdated = data => {
       if (!data?.messageId || !Array.isArray(data.reactions)) return;
@@ -684,6 +715,8 @@ export default function Chat({
         handleNewMessage
       );
 
+      socket.off('messagesRead', handleMessagesRead);
+
       socket.off('messagePinUpdated', handleMessagePinUpdated);
 
       socket.off(
@@ -758,10 +791,10 @@ export default function Chat({
     };
   }, []);
 
-  const sendMessage = async () => {
+  const sendMessage = useCallback(async () => {
     const plaintext = input.trim();
 
-    if (!plaintext) return;
+    if (!plaintext) return false;
 
     if (!sharedKey) {
       setLoadError(
@@ -772,15 +805,11 @@ export default function Chat({
         setLoadError(null);
       }, 4000);
 
-      return;
+      return false;
     }
 
-     try {
-      const encryptedContent =
-        await encryptMessage(
-          sharedKey,
-          plaintext
-        );
+    try {
+      const encryptedContent = await encryptMessage(sharedKey, plaintext);
 
       socket.emit('sendMessage', {
         receiverId: friend._id,
@@ -789,15 +818,42 @@ export default function Chat({
       });
 
       setInput('');
+      if (incomingDraftPending && initialDraft?.nonce) {
+        try {
+          localStorage.setItem(`propard_chatgpt_sent_${initialDraft.nonce}`, 'sent');
+        } catch {}
+        sessionStorage.removeItem('propard_chatgpt_pending_draft');
+        setIncomingDraftPending(false);
+        onInitialDraftSent?.();
+      }
+      return true;
     } catch (err) {
       console.error(err);
 
       setLoadError(
         'Impossible de chiffrer le message.'
       );
+      return false;
     }
-  };
+  }, [input, sharedKey, friend?._id, messageExpiry, incomingDraftPending, initialDraft?.nonce, onInitialDraftSent]);
 
+  useEffect(() => {
+    if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey || initialDraftAppliedRef.current) return;
+
+    const sentKey = `propard_chatgpt_sent_${initialDraft.nonce}`;
+    try {
+      if (localStorage.getItem(sentKey) === 'sent') {
+        sessionStorage.removeItem('propard_chatgpt_pending_draft');
+        initialDraftAppliedRef.current = true;
+        return;
+      }
+    } catch {}
+
+    setInput(initialDraft.message);
+    setIncomingDraftPending(true);
+    initialDraftAppliedRef.current = true;
+    sessionStorage.removeItem('propard_chatgpt_pending_draft');
+  }, [initialDraft, sharedKey]);
 
   const scheduleMessage = async dueAt => {
     const plaintext = input.trim();
@@ -1405,9 +1461,24 @@ export default function Chat({
             maxWidth: '100%'
           }}
         >
+<>
+          {isMobile ? (
+            <div style={{ position: 'relative' }}>
+              <button type="button" onClick={() => setShowConversationToolsMenu(value => !value)} style={styles.callBtn} title="Outils de conversation" aria-label="Outils de conversation">⋯</button>
+              {showConversationToolsMenu && <div style={styles.headerActionMenu}>
+                <ConversationGallery messages={messages} token={token} userId={userId} scope="private" conversationId={friend._id} />
+                <ConversationSharedNote scope="private" conversationId={friend._id} userId={myId} token={token} encryptionKey={sharedKey} />
+                <E2EEVerification scope="private" token={token} encryptionKey={sharedKey} friendPublicKey={friendPublicKey} />
+              </div>}
+            </div>
+          ) : (
+            <>
           <ConversationGallery messages={messages} token={token} userId={userId} scope="private" conversationId={friend._id} />
           <ConversationSharedNote scope="private" conversationId={friend._id} userId={myId} token={token} encryptionKey={sharedKey} />
           <E2EEVerification scope="private" token={token} encryptionKey={sharedKey} friendPublicKey={friendPublicKey} />
+            </>
+          )}
+          </>
           <button
             type="button"
             onClick={reportConversation}
@@ -1424,7 +1495,7 @@ export default function Chat({
               aria-label="Appel vocal"
               onClick={() => setInCall({ video: false })}
             >
-              📞
+              <PropardIcon name="phone" />
             </button>
             <button
               style={styles.callBtn}
@@ -1432,7 +1503,7 @@ export default function Chat({
               aria-label="Appel vidéo"
               onClick={() => setInCall({ video: true })}
             >
-              📹
+              <PropardIcon name="video" />
             </button>
           </div>
 
@@ -1742,6 +1813,17 @@ export default function Chat({
                                   )
                                 : ''}
                             </p>
+                            {isMe && readReceiptsEnabled && msg.read && msg.readReceiptSent !== false && (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  color: 'rgba(255,255,255,0.75)',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                Vu
+                              </span>
+                            )}
                           </div>
                           {msg.messageType !== 'poll' && (
                             <MessageReactions
@@ -1871,7 +1953,28 @@ export default function Chat({
         );
       })()}
 
+       {incomingDraftPending && (
+        <div role="status" style={{ padding: '8px 12px', margin: '0 12px 8px', borderRadius: 8, background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: 12 }}>
+          Brouillon reçu de ChatGPT, vérifie le message puis clique sur Envoyer.
+        </div>
+      )}
        <div style={styles.inputBar}>
+        {isMobile ? (
+          <div style={{ position: 'relative', flexShrink: 0 }}>
+            <button type="button" onClick={() => setShowComposerMenu(value => !value)} disabled={!sharedKey} style={styles.plusButton} aria-label="Ouvrir les options de message" title="Options de message">+</button>
+            {showComposerMenu && <div style={styles.actionMenu}>
+              <select aria-label="Durée avant disparition du message" value={messageExpiry} onChange={event => setMessageExpiry(Number(event.target.value))} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} style={styles.menuSelect}>
+            <option value={0}>Durée : Normal</option><option value={3600}>Durée : 1 heure</option><option value={86400}>Durée : 24 heures</option><option value={604800}>Durée : 7 jours</option>
+          </select>
+          <FileUploadButton onFilesSelected={handleFilesSelected} disabled={!sharedKey || awaitingAttachmentAck || messageExpiry > 0} uploading={uploadingFiles} progress={uploadProgress} />
+
+          <button type="button" onClick={() => { setPollOpen(true); setShowComposerMenu(false); }} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} style={styles.menuActionButton}>Sondage</button>
+          <ScheduledMessageControl token={token} scope="private" conversationId={friend?._id} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
+          <EmojiPicker onSelect={emoji => { setInput(value => value + emoji); setShowComposerMenu(false); }} />
+            </div>}
+          </div>
+        ) : (
+          <>
         <select
           aria-label="Durée avant disparition du message"
           value={messageExpiry}
@@ -1891,6 +1994,9 @@ export default function Chat({
           progress={uploadProgress}
         />
         <VoiceMessageRecorder disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />
+
+          </>
+        )}
         <input
           value={input}
           disabled={uploadingFiles || awaitingAttachmentAck}
@@ -1907,9 +2013,13 @@ export default function Chat({
           style={styles.input}
         />
 
+        {isMobile && <VoiceMessageRecorder disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />}
+
+        {!isMobile && <>
         <button type="button" onClick={() => setPollOpen(true)} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '7px 9px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: 11 }}>Sondage</button>
         <ScheduledMessageControl token={token} scope="private" conversationId={friend?._id} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
         <EmojiPicker onSelect={emoji => setInput(value => value + emoji)} />
+        </>}
         <button
           onClick={sendMessage}
           style={styles.btn}
@@ -2249,6 +2359,34 @@ const styles = {
       'rgba(240,91,91,0.1)',
     borderTop:
       '1px solid var(--danger)'
+  },
+
+  plusButton: {
+    width: '38px', height: '38px', border: '1px solid var(--border)', borderRadius: '10px',
+    background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '25px', lineHeight: 1,
+    cursor: 'pointer', flexShrink: 0
+  },
+  headerActionMenu: {
+    position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 50,
+    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px',
+    minWidth: '190px', maxWidth: 'min(260px, calc(100vw - 32px))', maxHeight: 'min(60vh, 420px)',
+    overflowY: 'auto', padding: '10px', border: '1px solid var(--border)', borderRadius: '12px',
+    background: 'var(--bg-secondary)', boxShadow: '0 8px 28px rgba(0,0,0,.24)'
+  },
+  actionMenu: {
+    position: 'absolute', bottom: 'calc(100% + 10px)', left: 0, zIndex: 50,
+    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px',
+    minWidth: '190px', maxWidth: 'min(260px, calc(100vw - 32px))', maxHeight: 'min(60vh, 420px)',
+    overflowY: 'auto', padding: '10px', border: '1px solid var(--border)', borderRadius: '12px',
+    background: 'var(--bg-secondary)', boxShadow: '0 8px 28px rgba(0,0,0,.24)'
+  },
+  menuSelect: {
+    width: '100%', minHeight: '36px', padding: '7px 8px', border: '1px solid var(--border)',
+    borderRadius: '8px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '12px'
+  },
+  menuActionButton: {
+    width: '100%', minHeight: '36px', padding: '7px 10px', border: '1px solid var(--border)',
+    borderRadius: '8px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '12px', cursor: 'pointer'
   },
 
   inputBar: {

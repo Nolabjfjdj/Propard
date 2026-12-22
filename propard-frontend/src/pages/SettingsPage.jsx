@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
 import api from '../utils/api';
@@ -7,13 +8,15 @@ import { findStoredPrivateKeyForRecovery, publicKeyFromPrivateJwk, encryptPrivat
 import PersonalVault from '../components/PersonalVault';
 
 export default function SettingsPage() {
-  const { token, user } = useAuth();
+  const { token, user, updateUser } = useAuth();
   const { theme, toggleTheme, accent, setAccent } = useTheme();
   const [section, setSection] = useState('main');
   const [passkeys, setPasskeys] = useState([]);
   const [sessions, setSessions] = useState([]);
+  const [connectedApps, setConnectedApps] = useState([]);
   const [securityEvents, setSecurityEvents] = useState([]);
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
+  const [propardAIVisible, setPropardAIVisible] = useState(() => localStorage.getItem('propard_ai_hidden') !== 'true');
   const [readReceiptsLoading, setReadReceiptsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -54,12 +57,19 @@ export default function SettingsPage() {
       .catch(error => console.error('Impossible de charger les préférences de lecture:', error));
   }, [token]);
 
+  const updatePropardAIVisibility = visible => {
+    localStorage.setItem('propard_ai_hidden', visible ? 'false' : 'true');
+    setPropardAIVisible(visible);
+    window.dispatchEvent(new CustomEvent('propard-ai-visibility-change', { detail: { visible } }));
+  };
+
   const updateReadReceipts = async enabled => {
     setReadReceiptsLoading(true);
     setError('');
     try {
       await api.patch('/api/auth/me', { readReceiptsEnabled: enabled }, { headers });
       setReadReceiptsEnabled(enabled);
+      updateUser({ readReceiptsEnabled: enabled });
     } catch (error) {
       setError(error.response?.data?.error || 'Impossible de modifier cette préférence.');
     } finally {
@@ -93,6 +103,35 @@ export default function SettingsPage() {
       setLoading(false);
     }
   }, [headers]);
+
+  const loadConnectedApps = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api.get('/oauth/connected-apps', { headers });
+      setConnectedApps(response.data.apps || []);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Impossible de charger les applications connectées.');
+    } finally {
+      setLoading(false);
+    }
+  }, [headers]);
+
+  const revokeConnectedApp = async app => {
+    if (!window.confirm(`Révoquer l’accès de ${app.client_name} à ton compte Propard ?`)) return;
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/oauth/connected-apps/${encodeURIComponent(app.client_id)}/revoke`, {}, { headers });
+      setConnectedApps(previous => previous.filter(item => item.client_id !== app.client_id));
+      setNotice(`L’accès de ${app.client_name} a été révoqué.`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Impossible de révoquer cette application.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loadSecurityEvents = useCallback(async () => {
     setLoading(true);
@@ -149,14 +188,15 @@ export default function SettingsPage() {
     if (section === 'a2f') loadPasskeys();
     if (section === 'sessions') loadSessions();
     if (section === 'security-history') loadSecurityEvents();
-  }, [section, loadPasskeys, loadSessions, loadSecurityEvents]);
+    if (section === 'connected-apps') loadConnectedApps();
+  }, [section, loadPasskeys, loadSessions, loadSecurityEvents, loadConnectedApps]);
 
   const goBack = () => {
     if (section === 'e2ee') {
       setSection('security');
       return;
     }
-    if (section === 'a2f' || section === 'sessions' || section === 'security-history') {
+    if (section === 'a2f' || section === 'sessions' || section === 'security-history' || section === 'connected-apps') {
       setSection('security');
       return;
     }
@@ -410,6 +450,17 @@ export default function SettingsPage() {
             </span>
             <span style={styles.arrow}>›</span>
           </button>
+          <div style={{ ...styles.card, marginTop: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-primary)', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={propardAIVisible}
+                onChange={event => updatePropardAIVisibility(event.target.checked)}
+              />
+              Afficher la conversation Propard AI
+            </label>
+            <p style={styles.description}>Afficher ou masquer Propard AI dans la liste des conversations.</p>
+          </div>
           </>
         )}
         {section === 'reminders' && (
@@ -480,7 +531,7 @@ export default function SettingsPage() {
                 fontWeight: 600
               }}
             >
-              {theme === 'dark' ? '☾ Thème sombre activé · Passer au thème clair' : '☀ Thème clair activé · Passer au thème sombre'}
+              <><PropardIcon name={theme === 'dark' ? 'moon' : 'sun'} size={18} /> {theme === 'dark' ? 'Thème sombre activé · Passer au thème clair' : 'Thème clair activé · Passer au thème sombre'}</>
             </button>
             <div style={{ height: 1, background: 'var(--border)', margin: '22px 0' }} />
             <strong>Couleur d’accent</strong>
@@ -527,6 +578,14 @@ export default function SettingsPage() {
               </span>
               <span style={styles.arrow}>›</span>
             </button>
+            <button type="button" style={{ ...styles.row, marginTop: '12px' }} onClick={() => setSection('connected-apps')}>
+              <span style={styles.icon}>◈</span>
+              <span style={styles.rowContent}>
+                <strong>Applications connectées</strong>
+                <small>Consulter et révoquer les accès OAuth, dont ChatGPT</small>
+              </span>
+              <span style={styles.arrow}>›</span>
+            </button>
             <button type="button" style={{ ...styles.row, marginTop: '12px' }} onClick={() => setSection('security-history')}>
               <span style={styles.icon}>◷</span>
               <span style={styles.rowContent}>
@@ -569,7 +628,7 @@ export default function SettingsPage() {
                 />
                 Envoyer les confirmations de lecture
               </label>
-              <p style={styles.description}>Si tu désactives cette option, les autres ne verront plus quand tu as lu leurs messages privés. Tu continueras à voir les confirmations des autres.</p>
+              <p style={styles.description}>Les confirmations de lecture sont visibles uniquement si les deux personnes les ont activées. Si l’un de vous les désactive, aucun des deux ne voit les confirmations de l’autre.</p>
             </div>
             {error && <p role="alert" style={styles.error}>{error}</p>}
           </>
@@ -606,6 +665,34 @@ export default function SettingsPage() {
             <button type="button" style={{ ...styles.danger, width: '100%', marginTop: 12 }} onClick={revokeAllSessions} disabled={loading}>
               Déconnecter tous les appareils
             </button>
+          </div>
+        )}
+        {section === 'connected-apps' && (
+          <div style={styles.card}>
+            <strong>Applications connectées</strong>
+            <p style={styles.description}>Ces applications disposent d’un accès OAuth à ton compte Propard. Révoquer une application invalide immédiatement ses jetons d’accès et de renouvellement.</p>
+            {error && <p role="alert" style={styles.error}>{error}</p>}
+            {notice && <p role="status" style={styles.success}>{notice}</p>}
+            {loading && <p style={styles.description}>Chargement…</p>}
+            {!loading && connectedApps.length === 0 && (
+              <div style={styles.empty}>
+                <strong>Aucune application connectée</strong>
+                <p>Les applications autorisées apparaîtront ici.</p>
+              </div>
+            )}
+            {connectedApps.map(app => (
+              <div key={app.client_id} style={styles.passkey}>
+                <div style={styles.passkeyInfo}>
+                  <strong>{app.client_name}</strong>
+                  <small>Connectée le {new Date(app.connected_at).toLocaleString('fr-FR')}</small>
+                  <small>Jeton de renouvellement jusqu’au {new Date(app.expires_at).toLocaleString('fr-FR')}</small>
+                </div>
+                <div style={styles.actions}>
+                  <button type="button" style={styles.danger} onClick={() => revokeConnectedApp(app)} disabled={loading}>Révoquer</button>
+                </div>
+              </div>
+            ))}
+            <button type="button" style={styles.secondary} onClick={loadConnectedApps} disabled={loading}>Actualiser</button>
           </div>
         )}
         {section === 'security-history' && (

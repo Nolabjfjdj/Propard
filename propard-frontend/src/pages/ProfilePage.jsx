@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -700,7 +701,7 @@ export default function ProfilePage({
                 }
                 aria-label="Modifier la photo de profil"
               >
-                ✏
+                <PropardIcon name="pencil" size={16} />
               </button>
 
               <input
@@ -816,7 +817,7 @@ export default function ProfilePage({
             style={styles.copyBtn}
             onClick={copyId}
           >
-            {copied ? '✓' : '📋'}
+            {copied ? '✓' : <PropardIcon name="copy" size={16} />}
           </button>
         </div>
 
@@ -852,7 +853,7 @@ export default function ProfilePage({
                 ? '...'
                 : pushEnabled
                   ? 'Désactiver les notifications'
-                  : '🔔 Activer les notifications'}
+                  : <><PropardIcon name="bell" size={15} /> Activer les notifications</>}
             </button>
 
             {pushMessage && (
@@ -940,7 +941,7 @@ export default function ProfilePage({
                 })
               }
             >
-              💬 Message
+              Message
             </button>
 
             <div
@@ -982,7 +983,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    ✏ Modifier le surnom
+                    <><PropardIcon name="pencil" size={15} /> Modifier le surnom</>
                   </button>
 
                   <button
@@ -997,7 +998,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    🗑 Supprimer l'ami
+                    <><PropardIcon name="trash" size={15} /> Supprimer l'ami</>
                   </button>
 
                   <button
@@ -1012,7 +1013,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    🚫 Bloquer
+                    <><PropardIcon name="ban" size={15} /> Bloquer</>
                   </button>
                 </div>
               )}
@@ -1067,7 +1068,7 @@ export default function ProfilePage({
                 setConfirmAction('block')
               }
             >
-              🚫 Bloquer
+              <><PropardIcon name="ban" size={15} /> Bloquer</>
             </button>
           </div>
         )}

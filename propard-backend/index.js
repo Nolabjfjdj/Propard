@@ -8,6 +8,7 @@ const path=require('path');
 const {randomUUID}=require('crypto');
 const {createCallStateManager}=require('./services/callState');
 const {createSocketRateLimiter}=require('./services/socketRateLimit');
+const { hasActiveSession } = require('./services/sessionValidation');
 const {
   disconnectUserSessionSockets: disconnectSessionSockets,
   scheduleSocketSessionExpiry
@@ -19,8 +20,6 @@ const {
   isIceCandidate
 }=require('./utils/inputValidation');
 require('dotenv').config();
-
-const SESSION_ENFORCEMENT_START = Math.floor(Date.UTC(2026, 11, 3, 0, 0, 0) / 1000);
 
 if (Buffer.byteLength(process.env.JWT_SECRET || '', 'utf8') < 32) {
   console.error('JWT_SECRET doit contenir au moins 32 octets.');
@@ -93,7 +92,7 @@ app.use((req,res,next)=>{
     "script-src-elem 'self' https://challenges.cloudflare.com; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com data:; " +
-    "img-src 'self' data: blob:; " +
+    "img-src 'self' https: data: blob:; " +
     "media-src 'self' blob:; " +
     "connect-src 'self' https: wss: turn: turns: stun: https://challenges.cloudflare.com; " +
     "frame-src 'self' https://challenges.cloudflare.com; " +
@@ -269,6 +268,8 @@ app.set('disconnectUserSessionSockets',disconnectUserSessionSockets);
 app.set('connectedUsers',connectedUsers);
 app.set('emitToUser',emitToUser);
 
+app.use('/',require('./routes/oauth'));
+app.use('/',require('./routes/mcp'));
 app.use('/api/auth',require('./routes/auth'));
 app.use('/api/auth/passkeys',require('./routes/passkeys'));
 app.use('/api/friends',require('./routes/friends'));
@@ -640,11 +641,10 @@ io.use(async(socket,next)=>{
 
     if(
       !authenticatedUser ||
+      !hasActiveSession(authenticatedUser.activeSessions, decoded.jti) ||
       authenticatedUser.bannedAt ||
       authenticatedUser.sessionVersion!==tokenSessionVersion ||
-      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti)) ||
-      (decoded.jti && Number.isFinite(decoded.iat) && decoded.iat >= SESSION_ENFORCEMENT_START &&
-        !(authenticatedUser.activeSessions || []).some(session => session.jti === decoded.jti && session.expiresAt > new Date()))
+      (decoded.jti && (authenticatedUser.revokedSessions || []).some(session => session.jti === decoded.jti))
     ){
       return next(new Error('Unauthorized'));
     }
@@ -676,8 +676,6 @@ io.on('connection',async socket=>{
       }
     });
   };
-
-  console.log(`🔌 Socket connecté: ${socket.id}`);
 
   const wasOffline=!connectedUsers.has(socket.userId);
 

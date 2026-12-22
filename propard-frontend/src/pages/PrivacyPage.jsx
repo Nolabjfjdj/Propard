@@ -5,7 +5,7 @@ export default function PrivacyPage() {
         <a href="/help" style={styles.back}>← Retour</a>
 
         <h1 style={styles.title}>Politique de Confidentialité</h1>
-        <p style={styles.date}>En vigueur depuis le 15 novembre 2026</p>
+        <p style={styles.date}>En vigueur depuis le 22 décembre 2026</p>
 
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Responsable du traitement</h2>
@@ -58,6 +58,11 @@ export default function PrivacyPage() {
             <li>
               Une adresse IP alias générée aléatoirement et utilisée comme
               identifiant technique sur la plateforme
+            </li>
+            <li>
+              L'adresse IP réelle utilisée lors de la création du compte et des
+              connexions réussies, associée au compte, à la date et au type
+              d'événement, à des fins de sécurité
             </li>
             <li>
               La date de création du compte
@@ -152,16 +157,26 @@ export default function PrivacyPage() {
           </p>
 
           <p style={styles.text}>
-            Propard n'utilise pas l'adresse IP comme identifiant du compte et ne l'enregistre
-            pas dans le document du compte utilisateur. Pour les requêtes passant par
-            l'infrastructure Cloudflare de Render, le serveur récupère l'adresse du
-            visiteur depuis l'en-tête CF-Connecting-IP ajouté par Cloudflare. Cette
-            adresse est utilisée pour les limitations de requêtes et peut être transmise
-            à Cloudflare lors de la validation Turnstile. Elle peut également être
-            enregistrée dans les journaux d'audit associés aux actions du personnel,
-            afin de sécuriser le service et d'analyser les accès anormaux. Les
-            prestataires d'hébergement et de sécurité peuvent aussi générer leurs
-            propres journaux techniques selon leurs politiques de conservation.
+            Propard n'utilise pas l'adresse IP comme identifiant du compte et ne la
+            place pas dans le document principal du compte utilisateur. Lors de la
+            création d'un compte et de chaque connexion réussie (mot de passe,
+            passkey ou code de récupération), le serveur récupère l'adresse IP du
+            visiteur au moyen du mécanisme de confiance des proxys décrit ci-dessus.
+            L'adresse IP complète est chiffrée côté serveur avec AES-256-GCM avant
+            son enregistrement dans une collection de sécurité distincte. Une
+            empreinte HMAC est également calculée pour permettre les rapprochements
+            techniques sans exposer l'adresse en clair. Les journaux applicatifs envoyés à Render par ce mécanisme ne
+            contiennent pas l'adresse IP complète : ils contiennent uniquement
+            l'identifiant de l'événement et cette empreinte. Les enregistrements IP sont programmés pour suppression automatique après
+            180 jours. La consultation des adresses en clair est réservée au rôle
+            propriétaire et chaque consultation est elle-même inscrite dans les
+            journaux d'audit du personnel.</p>
+          <p style={styles.text}>
+            Les actions réalisées par les membres du personnel peuvent également
+            donner lieu à des journaux d'audit contenant leur adresse IP. Les
+            nouvelles entrées de ces journaux enregistrent cette adresse sous
+            forme chiffrée. Les entrées historiques créées avant la mise en place
+            de ce chiffrement peuvent encore contenir une adresse IP en clair.
           </p>
         </div>
 
@@ -512,6 +527,14 @@ export default function PrivacyPage() {
           </ul>
 
           <p style={styles.text}>
+            Les journaux de sécurité contenant les adresses IP chiffrées sont
+            conservés dans MongoDB Atlas. Render héberge le serveur et reçoit, pour ce mécanisme,
+            des journaux applicatifs qui ne contiennent pas l'adresse IP complète,
+            mais uniquement une empreinte HMAC non réversible sans le secret
+            conservé séparément dans la configuration sécurisée du service.
+          </p>
+
+          <p style={styles.text}>
             Les sauvegardes chiffrées de clés E2EE sont stockées dans la base de
             données de Propard lorsqu'elles sont utilisées par le service. Elles
             sont transmises sous une forme chiffrée depuis le client.
@@ -628,6 +651,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Conversations Propard AI :</strong> elles sont conservées dans la base de données jusqu'à leur suppression par l'utilisateur. Le code actuel ne définit pas de durée automatique d'expiration pour ces conversations. Le code conserve au maximum les 80 derniers messages par conversation et ne définit pas de durée automatique d'expiration pour ces conversations.
+            </li>
+            <li>
+              <strong>Adresses IP liées à la sécurité des comptes :</strong>
+              180 jours à compter de chaque création de journal, puis suppression
+              automatique. Les empreintes HMAC associées suivent la même durée.
+              Une conservation séparée peut être prolongée uniquement lorsqu'elle
+              est nécessaire à la gestion d'un incident ou d'un contentieux, dans
+              les limites prévues par la réglementation.
             </li>
             <li>
               <strong>Données techniques et de sécurité :</strong> pendant la
@@ -963,7 +994,68 @@ export default function PrivacyPage() {
         </div>
 
         <div style={styles.section}>
-          <h2 style={styles.sectionTitle}>17. Contact</h2>
+          <h2 style={styles.sectionTitle}>17. Intégration MCP et connexion à ChatGPT</h2>
+
+          <p style={styles.text}>
+            Propard peut être connecté à un client compatible avec le Model Context
+            Protocol (MCP), notamment ChatGPT, lorsque l'utilisateur choisit cette
+            connexion et autorise explicitement les accès demandés depuis l'écran
+            de consentement Propard. Les outils MCP sont en lecture seule et ne fonctionnent qu'avec les
+            autorisations accordées.
+          </p>
+
+          <p style={styles.text}>
+            Selon les autorisations accordées, les données susceptibles d'être
+            transmises au client connecté sont limitées aux informations suivantes :
+            les informations publiques du profil (pseudo, nom affiché, statut et
+            badge), les informations de la liste d'amis (pseudos, noms affichés,
+            surnoms et badges), ainsi que les informations de groupe (nom, nombre
+            de membres et rôle de l'utilisateur dans le groupe). Les identifiants
+            internes des comptes et des groupes, ainsi que les dates de création
+            et d'activité, ne sont pas renvoyés par les outils MCP.
+          </p>
+
+          <p style={styles.text}>
+            Ces informations sont transmises au client MCP à la suite d'une
+            demande effectuée dans ce client. Elles peuvent ensuite être traitées
+            par le fournisseur de ce client, notamment OpenAI lorsque ChatGPT est
+            utilisé, conformément à ses propres conditions et règles de
+            confidentialité. Propard ne détermine pas les durées de conservation,
+            les lieux de traitement ou les paramètres de compte appliqués par
+            ce fournisseur.
+          </p>
+
+          <p style={styles.text}>
+            Les outils MCP de Propard ne donnent pas accès aux messages privés,
+            aux messages de groupe, aux fichiers, aux clés privées E2EE, aux
+            sauvegardes de clés, aux mots de passe, aux codes de récupération,
+            aux sessions, aux journaux de sécurité ou aux données internes de
+            modération. Les messages chiffrés ne sont pas déchiffrés par le
+            serveur MCP.
+          </p>
+
+          <p style={styles.text}>
+            Pour sécuriser cette connexion, Propard conserve des informations
+            techniques OAuth telles que les métadonnées du client, les URI de
+            redirection, les autorisations demandées, les dates d'expiration et
+            de révocation, ainsi que les empreintes cryptographiques des codes
+            et jetons. Les jetons d'accès et de renouvellement sont stockés sous
+            forme hachée et non sous leur valeur brute. Les codes d'autorisation
+            expirent après cinq minutes, les demandes de consentement après dix
+            minutes, les jetons d'accès après une heure et les jetons de
+            renouvellement après trente jours, sauf révocation anticipée.
+          </p>
+
+          <p style={styles.text}>
+            L'utilisateur peut refuser la connexion ou les autorisations
+            proposées. Il peut également retirer la connexion depuis l'interface
+            du client lorsqu'une fonction de déconnexion ou de révocation est
+            disponible. L'API Propard prend en charge la révocation des jetons.
+          </p>
+        </div>
+
+        <div style={styles.section}>
+          <h2 style={styles.sectionTitle}>18. Contact</h2>
 
           <p style={styles.text}>
             Pour toute question concernant cette politique, le traitement de vos

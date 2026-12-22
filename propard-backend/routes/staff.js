@@ -6,6 +6,8 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Report = require('../models/Report');
 const StaffAuditLog = require('../models/StaffAuditLog');
+const SecurityIpLog = require('../models/SecurityIpLog');
+const { encryptIp, decryptIp } = require('../services/securityIpLog');
 const SupportRequest = require('../models/SupportRequest');
 const Announcement = require('../models/Announcement');
 const { signAnnouncement } = require('../utils/announcementSignature');
@@ -17,8 +19,8 @@ const { ROLE_LEVELS, roleLevel, requireStaffRole, canManageRole } = require('../
 const { effectiveStaffRole } = require('../utils/staffAllowlist');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
-const { isSoleOwner } = require('../utils/staffAllowlist');
 const { deleteFilesForUser, deleteFilesForGroup } = require('../services/fileCleanup');
+const { revokeAllSessions } = require('../services/sessionRevocation');
 
 const router = express.Router();
 
@@ -49,13 +51,6 @@ function checkAnnouncementKey(providedKey) {
   const provided = Buffer.from(providedKey);
   const expected = Buffer.from(expectedKey);
   return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
-}
-
-function requireSoleOwner(req, res, next) {
-  if (req.user?.staffRole !== 'owner' || !isSoleOwner(req.user.id)) {
-    return res.status(403).json({ error: 'Seul le propriétaire unique peut gérer les annonces globales.' });
-  }
-  return next();
 }
 
 const announcementLimiter = createRateLimiter({
@@ -93,7 +88,7 @@ async function audit(req, action, options = {}) {
     targetUsername: targetUser?.username || options.targetUsername || options.details?.username || null,
     targetReport: options.targetReport || null,
     details: options.details || null,
-    ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+    ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
     userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
   });
 }
@@ -146,8 +141,7 @@ router.post('/password-reset/complete', resetCompleteLimiter, async (req, res) =
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
     user.passwordResetIssuedBy = null;
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    user.activeSessions = [];
+    await revokeAllSessions(user);
     await user.save();
 
     const disconnectUserSockets = req.app.get('disconnectUserSockets');
@@ -175,7 +169,42 @@ router.use(authMiddleware);
 router.use(actionLimiter);
 router.use((req, res, next) => req.method === 'GET' ? staffReadLimiter(req, res, next) : next());
 
-router.post('/announcements/create', requireStaffRole('owner'), requireSoleOwner, announcementLimiter, async (req, res) => {
+router.get('/security/ip-logs/:userId', requireStaffRole('owner'), async (req, res) => {
+  res.set('Cache-Control', 'no-store, private');
+  res.set('Pragma', 'no-cache');
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId)) {
+      return res.status(400).json({ error: 'Identifiant utilisateur invalide.' });
+    }
+
+    const logs = await SecurityIpLog.find({ userId: req.params.userId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select('+encryptedIp')
+      .lean();
+
+    const entries = logs.map(log => ({
+      id: log._id.toString(),
+      userId: log.userId.toString(),
+      ip: decryptIp(log.encryptedIp),
+      eventType: log.eventType,
+      createdAt: log.createdAt,
+      expiresAt: log.expiresAt
+    }));
+
+    await audit(req, 'security.ip_logs.viewed', {
+      targetUser: req.params.userId,
+      details: { returnedCount: entries.length }
+    });
+
+    return res.json({ logs: entries });
+  } catch (error) {
+    console.error('Security IP logs retrieval failed:', error.message);
+    return res.status(500).json({ error: 'Impossible de consulter les journaux IP.' });
+  }
+});
+
+router.post('/announcements/create', requireStaffRole('owner'), announcementLimiter, async (req, res) => {
   try {
     const { announcementKey, title, message } = req.body || {};
     if (!checkAnnouncementKey(announcementKey)) return res.status(403).json({ error: 'Clé annonce incorrecte.' });
@@ -218,7 +247,7 @@ router.post('/announcements/create', requireStaffRole('owner'), requireSoleOwner
   }
 });
 
-router.post('/announcements/delete', requireStaffRole('owner'), requireSoleOwner, announcementLimiter, async (req, res) => {
+router.post('/announcements/delete', requireStaffRole('owner'), announcementLimiter, async (req, res) => {
   try {
     const { announcementKey } = req.body || {};
     if (!checkAnnouncementKey(announcementKey)) return res.status(403).json({ error: 'Clé annonce incorrecte.' });
@@ -450,7 +479,7 @@ router.patch('/account-help/requests/:id', requireStaffRole('support'), async (r
   }
 });
 
-router.post('/account-help/requests/:id/recovery-code', requireStaffRole('moderator'), async (req, res) => {
+router.post('/account-help/requests/:id/recovery-code', requireStaffRole('support'), async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: 'Demande invalide.' });

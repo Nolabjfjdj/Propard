@@ -686,7 +686,7 @@ export default function StaffPage() {
 
       {canPublishAnnouncements && (
         <Panel title="Annonces globales">
-          <p>Seul le propriétaire unique peut publier ou désactiver une annonce. La clé secrète est obligatoire et vérifiée côté serveur.</p>
+          <p>Tous les propriétaires vérifiés peuvent publier ou désactiver une annonce. La clé secrète reste obligatoire et vérifiée côté serveur.</p>
           <Field label="Clé secrète des annonces" value={announcementKey} onChange={setAnnouncementKey} placeholder="Clé secrète" type="password" />
           <Field label="Titre" value={announcementTitle} onChange={setAnnouncementTitle} placeholder="Titre de l’annonce" />
           <label style={{ display: 'block', color: 'var(--text-primary)' }}>
@@ -883,7 +883,7 @@ export default function StaffPage() {
                     <button type="button" style={buttonStyle} onClick={() => sendHelpReply(item._id)} disabled={helpReplySaving === item._id}>{helpReplySaving === item._id ? 'Envoi…' : 'Envoyer la réponse'}</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'resolved')}>Marquer résolue</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'new')}>Remettre en nouvelle</button>
-                    {['moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && item.kind === 'password_reset' && item.userId && (
+                    {['support', 'junior_moderator', 'moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && item.kind === 'password_reset' && item.userId && (
                       <button type="button" style={buttonStyle} onClick={() => issueRequestRecoveryCode(item._id)}>Valider et envoyer un code temporaire</button>
                     )}
                     {['senior_moderator', 'admin', 'owner'].includes(staffRole) && item.status === 'resolved' && (

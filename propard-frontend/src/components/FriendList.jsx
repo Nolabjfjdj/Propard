@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../utils/api';
 import socket from '../socket';
+import PropardIcon from './PropardIcon';
 
 export default function FriendList({
   token,
@@ -718,7 +719,7 @@ export default function FriendList({
                       title="Modifier le dossier"
                       aria-label={'Modifier le dossier du groupe ' + (group?.name || '')}
                     >
-                      ✏️
+                      <PropardIcon name="pencil" size={16} />
                     </button>
                   </>
                 )}
@@ -727,7 +728,7 @@ export default function FriendList({
               {unreadCount > 0 && (
                 <div style={styles.badge}>
                   <span style={styles.badgeIcon}>
-                    💬
+                    <PropardIcon name="message" size={15} />
                   </span>
                   <span style={styles.badgeCount}>
                     {unreadCount}
@@ -741,7 +742,7 @@ export default function FriendList({
 
       <div style={styles.sectionHeader}>
         <p style={styles.sectionTitle}>
-          Amis — {friends.length}
+          Amis — {friends.filter(friend => friend.userId).length}
         </p>
 
         <button
@@ -750,7 +751,7 @@ export default function FriendList({
             setHideFriendIps(!hideFriendIps)
           }
         >
-          {hideFriendIps ? '👁️' : '🙈'}
+          {hideFriendIps ? <PropardIcon name="eye" /> : <PropardIcon name="eyeOff" />}
         </button>
       </div>
 
@@ -870,7 +871,7 @@ export default function FriendList({
                       title="Modifier le dossier"
                       aria-label={'Modifier le dossier de ' + (friend.nickname || friendUser?.username || 'cet ami')}
                     >
-                      ✏️
+                      <PropardIcon name="pencil" size={16} />
                     </button>
                   </>
                 )}
@@ -878,12 +879,12 @@ export default function FriendList({
 
               {isDropTarget ? (
                 <div style={styles.dropHint}>
-                  📥
+                  <PropardIcon name="message" size={16} />
                 </div>
               ) : unreadCount > 0 ? (
                 <div style={styles.badge}>
                   <span style={styles.badgeIcon}>
-                    💬
+                    <PropardIcon name="message" size={15} />
                   </span>
 
                   <span style={styles.badgeCount}>

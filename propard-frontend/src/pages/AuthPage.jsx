@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useEffect, useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import api from '../utils/api';
@@ -81,8 +82,10 @@ export default function AuthPage({ mode }) {
     setAcceptTerms(false);
     setAcceptPrivacy(false);
 
+    const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+    const suffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
     window.location.href =
-      newMode === 'login' ? '/login' : '/register';
+      (newMode === 'login' ? '/login' : '/register') + suffix;
   };
 
   const openHelp = kind => {
@@ -185,7 +188,19 @@ export default function AuthPage({ mode }) {
       // Cela permet de savoir quelle page afficher après une déconnexion.
       localStorage.setItem('propard_has_logged_in', 'true');
 
-      window.location.href = '/';
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {
+          destination = '/';
+        }
+      }
+      window.location.href = destination;
     } catch (err) {
       const requiresCaptcha = err.response?.data?.captchaRequired === true;
       if (requiresCaptcha) {
@@ -233,7 +248,19 @@ export default function AuthPage({ mode }) {
         captchaPurpose === 'e2ee' ? captchaToken : ''
       );
       localStorage.setItem('propard_has_logged_in', 'true');
-      window.location.href = '/';
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      let destination = '/';
+      if (returnTo) {
+        try {
+          const parsed = new URL(returnTo, window.location.origin);
+          if (parsed.origin === window.location.origin && ((parsed.pathname === '/oauth/consent' && parsed.searchParams.has('request_id')) || parsed.pathname === '/chatgpt/compose')) {
+            destination = parsed.pathname + parsed.search;
+          }
+        } catch {
+          destination = '/';
+        }
+      }
+      window.location.href = destination;
     } catch (err) {
       setError(err.response?.data?.error || 'Code de récupération invalide.');
     } finally {
@@ -244,7 +271,7 @@ export default function AuthPage({ mode }) {
   return (
     <div style={styles.page}>
       <button onClick={toggleTheme} style={styles.themeBtn}>
-        {theme === 'dark' ? '☀️' : '🌙'}
+        {theme === 'dark' ? <PropardIcon name="sun" /> : <PropardIcon name="moon" />}
       </button>
 
       <div style={styles.card}>
@@ -304,7 +331,7 @@ export default function AuthPage({ mode }) {
               }
               type="button"
             >
-              {showPassword ? '🙈' : '👁️'}
+              {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
             </button>
           </div>
 

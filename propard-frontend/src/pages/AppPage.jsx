@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useEffect, useState, useRef } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +29,9 @@ import { downloadConversationFile, uploadConversationFile } from '../utils/fileU
 export default function AppPage({
   initialFriendId,
   initialProfileUserId,
-  initialGroupId
+  initialGroupId,
+  initialDraft,
+  onInitialDraftSent
 }) {
   const { user, token, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -37,6 +40,7 @@ export default function AppPage({
   const [friendKeyChangeWarning, setFriendKeyChangeWarning] = useState(null);
 
   const [selectedGroup, setSelectedGroup] = useState(null);
+  const [groupProfileOpen, setGroupProfileOpen] = useState(false);
 
   const [showGroupManager, setShowGroupManager] = useState(false);
 
@@ -1294,8 +1298,10 @@ export default function AppPage({
               target="_blank"
               rel="noreferrer"
               style={styles.discordLink}
+              aria-label="Rejoindre le Discord de Propard"
+              title="Discord"
             >
-              Discord
+              <img src="/icons/discord.svg" alt="Discord" style={{ width: 22, height: 22, display: 'block', filter: theme === 'dark' ? 'invert(1)' : 'none' }} />
             </a>
 
             <button
@@ -1303,8 +1309,8 @@ export default function AppPage({
               style={styles.iconBtn}
             >
               {theme === 'dark'
-                ? '☀️'
-                : '🌙'}
+                ? <PropardIcon name="sun" />
+                : <PropardIcon name="moon" />}
             </button>
 
             {isMobile && (
@@ -1383,7 +1389,7 @@ export default function AppPage({
                 )
               }
             >
-              📋 Copier
+              <><PropardIcon name="copy" size={15} /> Copier</>
             </button>
 
             <button
@@ -1400,8 +1406,8 @@ export default function AppPage({
               }}
             >
               {hideIp
-                ? '👁️ Afficher'
-                : '🙈 Masquer'}
+                ? <><PropardIcon name="eye" size={15} /> Afficher</>
+                : <><PropardIcon name="eyeOff" size={15} /> Masquer</>}
             </button>
           </div>
         </div>
@@ -1513,7 +1519,7 @@ export default function AppPage({
               title="Propard Space"
               aria-label="Ouvrir Propard Space"
             >
-              🚀
+              <PropardIcon name="gamepad" size={22} />
             </button>
           )}
 
@@ -1548,7 +1554,7 @@ export default function AppPage({
 
         {isMobile &&
           (selectedFriend ||
-            selectedGroup ||
+            (selectedGroup && !groupProfileOpen) ||
             selectedProfile ||
             friendNotFound) && (
             <div style={styles.mobileHeader}>
@@ -1625,6 +1631,7 @@ export default function AppPage({
             token={token}
             userId={user?.id}
             hideIp={hideIp}
+            onProfileVisibilityChange={setGroupProfileOpen}
             onBack={handleBack}
             onDeleted={handleGroupDeleted}
             onGrabStart={payload =>
@@ -1640,8 +1647,11 @@ export default function AppPage({
         ) : selectedFriend ? (
           <Chat
             friend={selectedFriend}
+            initialDraft={initialDraft}
+            onInitialDraftSent={onInitialDraftSent}
             token={token}
             userId={user?.id}
+            readReceiptsEnabled={user?.readReceiptsEnabled !== false}
             hideFriendIps={hideFriendIps}
             hideIp={hideIp}
             isMobile={isMobile}
@@ -1680,10 +1690,12 @@ export default function AppPage({
           <div style={styles.empty}>
             <p
               style={{
-                fontSize: '48px'
+                fontSize: '48px',
+                display: 'flex',
+                justifyContent: 'center'
               }}
             >
-              💬
+              <PropardIcon name="message" size={48} />
             </p>
 
             <p style={styles.emptyText}>
