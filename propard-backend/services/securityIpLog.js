@@ -80,4 +80,4 @@ async function recordSecurityIp(userId, req, eventType) {
   return true;
 }
 
-module.exports = { recordSecurityIp, decryptIp };
+module.exports = { recordSecurityIp, encryptIp, decryptIp };
