@@ -686,7 +686,7 @@ export default function StaffPage() {
 
       {canPublishAnnouncements && (
         <Panel title="Annonces globales">
-          <p>Seul le propriétaire unique peut publier ou désactiver une annonce. La clé secrète est obligatoire et vérifiée côté serveur.</p>
+          <p>Tous les propriétaires vérifiés peuvent publier ou désactiver une annonce. La clé secrète reste obligatoire et vérifiée côté serveur.</p>
           <Field label="Clé secrète des annonces" value={announcementKey} onChange={setAnnouncementKey} placeholder="Clé secrète" type="password" />
           <Field label="Titre" value={announcementTitle} onChange={setAnnouncementTitle} placeholder="Titre de l’annonce" />
           <label style={{ display: 'block', color: 'var(--text-primary)' }}>
