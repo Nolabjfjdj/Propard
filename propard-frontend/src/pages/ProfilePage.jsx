@@ -940,7 +940,7 @@ export default function ProfilePage({
                 })
               }
             >
-              💬 Message
+              Message
             </button>
 
             <div
