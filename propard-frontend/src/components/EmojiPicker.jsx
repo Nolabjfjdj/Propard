@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import React, { useEffect, useRef, useState } from 'react';
 
 const emojiGroups = [
@@ -35,7 +36,7 @@ export default function EmojiPicker({ onSelect }) {
         .propardEmojiItem:hover{background:var(--bg-tertiary)}
         @media(max-width:768px){.propardEmojiRoot{display:none!important}}
       `}</style>
-      <button type="button" className="propardEmojiTrigger" aria-label="Choisir un emoji" title="Choisir un emoji" onClick={() => setOpen(value => !value)}>😀</button>
+      <button type="button" className="propardEmojiTrigger" aria-label="Choisir un emoji" title="Choisir un emoji" onClick={() => setOpen(value => !value)}><PropardIcon name="smile" /></button>
       {open && (
         <div className="propardEmojiPanel" role="dialog" aria-label="Sélecteur d'emojis">
           {emojiGroups.flat().map((emoji, index) => (
