@@ -5,7 +5,7 @@ export default function TermsPage() {
         <a href="/help" style={styles.back}>← Retour</a>
 
         <h1 style={styles.title}>Conditions Générales d'Utilisation</h1>
-        <p style={styles.date}>En vigueur depuis le 15 novembre 2026</p>
+        <p style={styles.date}>En vigueur depuis le 22 décembre 2026</p>
 
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Présentation du service</h2>
@@ -309,6 +309,17 @@ export default function TermsPage() {
             peut être demandée. Le contournement de ces protections ou leur utilisation
             abusive est interdit.
           </p>
+          <p style={styles.text}>
+            Afin de protéger les comptes et le service contre les accès frauduleux,
+            les tentatives de compromission et les abus, Propard enregistre l'adresse
+            IP utilisée lors de la création d'un compte et des connexions réussies.
+            Ces informations sont associées à l'événement de sécurité correspondant,
+            chiffrées avant leur stockage et conservées pendant 180 jours, sauf
+            conservation distincte nécessaire à la gestion d'un incident ou d'un
+            contentieux dans les limites prévues par la loi. Elles ne sont pas
+            utilisées comme identifiant public du compte.
+          </p>
+
         </div>
 
         <div style={styles.section}>
