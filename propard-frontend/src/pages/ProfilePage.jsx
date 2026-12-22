@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -700,7 +701,7 @@ export default function ProfilePage({
                 }
                 aria-label="Modifier la photo de profil"
               >
-                ✏
+                <PropardIcon name="pencil" size={16} />
               </button>
 
               <input
@@ -816,7 +817,7 @@ export default function ProfilePage({
             style={styles.copyBtn}
             onClick={copyId}
           >
-            {copied ? '✓' : '📋'}
+            {copied ? '✓' : <PropardIcon name="message" size={16} />}
           </button>
         </div>
 
