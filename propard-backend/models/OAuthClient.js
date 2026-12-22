@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { registerModel } = require('../db/shards');
+const { OAUTH_SUPPORTED_SCOPES } = require('../services/oauthScopes');
 
 const oauthClientSchema = new mongoose.Schema({
   clientId: { type: String, required: true, unique: true, index: true, maxlength: 512 },
@@ -22,11 +23,15 @@ const oauthClientSchema = new mongoose.Schema({
   },
   scopes: {
     type: [String],
-    default: ['profile.read', 'friends.read', 'groups.read', 'offline_access'],
-    validate: value => Array.isArray(value) && value.every(item => ['profile.read', 'friends.read', 'groups.read', 'offline_access'].includes(item))
+    default: OAUTH_SUPPORTED_SCOPES.filter(scope => scope !== 'friend_requests.read' && scope !== 'knowledge.read'),
+    validate: value => Array.isArray(value) && value.length > 0 && value.every(item => OAUTH_SUPPORTED_SCOPES.includes(item))
   },
   disabledAt: { type: Date, default: null },
+  lastUsedAt: { type: Date, default: null },
+  expiresAt: { type: Date, required: true },
   createdAt: { type: Date, default: Date.now, required: true }
 });
+
+oauthClientSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = registerModel('OAuthClient', oauthClientSchema);
