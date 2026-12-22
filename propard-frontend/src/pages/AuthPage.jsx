@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useEffect, useRef, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import api from '../utils/api';
@@ -270,7 +271,7 @@ export default function AuthPage({ mode }) {
   return (
     <div style={styles.page}>
       <button onClick={toggleTheme} style={styles.themeBtn}>
-        {theme === 'dark' ? '☀️' : '🌙'}
+        {theme === 'dark' ? <PropardIcon name="sun" /> : <PropardIcon name="moon" />}
       </button>
 
       <div style={styles.card}>
@@ -330,7 +331,7 @@ export default function AuthPage({ mode }) {
               }
               type="button"
             >
-              {showPassword ? '🙈' : '👁️'}
+              {showPassword ? <PropardIcon name="eyeOff" /> : <PropardIcon name="eye" />}
             </button>
           </div>
 
