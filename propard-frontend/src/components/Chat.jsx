@@ -59,6 +59,7 @@ export default function Chat({
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const pendingAttachmentIdsRef = useRef([]);
+  const pendingDraftAttachmentIdsRef = useRef([]);
   const [editingId, setEditingId] = useState(null);
   const [editContent, setEditContent] = useState('');
   const [contextMenu, setContextMenu] = useState(null);
@@ -489,8 +490,13 @@ export default function Chat({
       }
 
       if (senderId === myId && Array.isArray(msg.attachments) && msg.attachments.length) {
+        const receivedIds = msg.attachments.map(item => (item?._id || item?.fileId || item?.id || item)?.toString());
+        const draftIds = pendingDraftAttachmentIdsRef.current;
+        if (draftIds.length && draftIds.every(id => receivedIds.includes(id.toString()))) {
+          pendingDraftAttachmentIdsRef.current = [];
+          setPendingAttachments([]);
+        }
         pendingAttachmentIdsRef.current = [];
-        setPendingAttachments([]);
         setAwaitingAttachmentAck(false);
       }
 
@@ -697,7 +703,10 @@ export default function Chat({
       const pendingIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
       setAwaitingAttachmentAck(false);
-      setPendingAttachments([]);
+      if (pendingDraftAttachmentIdsRef.current.some(id => pendingIds.includes(id))) {
+        pendingDraftAttachmentIdsRef.current = [];
+        setPendingAttachments([]);
+      }
       Promise.all(pendingIds.map(id =>
         api.delete(`/api/files/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -939,6 +948,10 @@ export default function Chat({
         socket.emit('sendMessage', { receiverId: friend._id, content: encryptedContent, attachmentIds: uploadedIds });
         setInput('');
       } else {
+        pendingDraftAttachmentIdsRef.current = [
+          ...pendingDraftAttachmentIdsRef.current,
+          ...uploadedIds
+        ];
         setPendingAttachments(previous => [
           ...previous,
           ...files.map((file, index) => ({ id: uploadedIds[index], name: file.name, size: file.size, type: file.type }))
