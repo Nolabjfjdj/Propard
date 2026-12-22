@@ -409,6 +409,84 @@ router.post('/oauth/authorize/deny', authMiddleware, async (req, res) => {
   }
 });
 
+const connectedAppsLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyFn: req => `oauth-connected-apps:${req.user?.id || getClientIp(req) || 'unknown'}`,
+  message: 'Trop de modifications des applications connectées.'
+});
+
+router.get('/oauth/connected-apps', authMiddleware, connectedAppsLimiter, async (req, res) => {
+  noStore(res);
+
+  try {
+    const now = new Date();
+    const activeRefreshTokens = await OAuthRefreshToken.find({
+      userId: req.user.id,
+      revokedAt: null,
+      expiresAt: { $gt: now }
+    }).select('clientId createdAt expiresAt').lean();
+
+    const latestByClient = new Map();
+    for (const token of activeRefreshTokens) {
+      const current = latestByClient.get(token.clientId);
+      if (!current || new Date(token.createdAt) > new Date(current.createdAt)) {
+        latestByClient.set(token.clientId, token);
+      }
+    }
+
+    const clientIds = [...latestByClient.keys()];
+    const clients = clientIds.length
+      ? await OAuthClient.find({ clientId: { $in: clientIds }, disabledAt: null })
+        .select('clientId clientName')
+        .lean()
+      : [];
+    const clientsById = new Map(clients.map(client => [client.clientId, client]));
+
+    return res.json({
+      apps: [...latestByClient.entries()]
+        .filter(([clientId]) => clientsById.has(clientId))
+        .map(([clientId, token]) => ({
+          client_id: clientId,
+          client_name: clientsById.get(clientId).clientName,
+          connected_at: token.createdAt,
+          expires_at: token.expiresAt
+        }))
+    });
+  } catch (error) {
+    console.error('OAuth connected apps listing failed:', error.message);
+    return res.status(500).json({ error: 'server_error' });
+  }
+});
+
+router.post('/oauth/connected-apps/:clientId/revoke', authMiddleware, connectedAppsLimiter, async (req, res) => {
+  noStore(res);
+
+  try {
+    const clientId = req.params.clientId;
+    if (typeof clientId !== 'string' || !clientId || clientId.length > 512) {
+      return res.status(400).json({ error: 'invalid_client' });
+    }
+
+    const now = new Date();
+    await Promise.all([
+      OAuthRefreshToken.updateMany(
+        { userId: req.user.id, clientId, revokedAt: null },
+        { $set: { revokedAt: now } }
+      ),
+      OAuthAccessToken.updateMany(
+        { userId: req.user.id, clientId, revokedAt: null },
+        { $set: { revokedAt: now } }
+      )
+    ]);
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('OAuth connected app revocation failed:', error.message);
+    return res.status(500).json({ error: 'server_error' });
+  }
+});
+
 router.post('/oauth/token', express.urlencoded({ extended: false, limit: '10kb' }), tokenLimiter, async (req, res) => {
   noStore(res);
 
