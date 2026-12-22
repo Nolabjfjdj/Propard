@@ -4,6 +4,10 @@ import api from '../utils/api';
 import AppPage from './AppPage';
 
 function readIncomingDraft() {
+  try {
+    sessionStorage.removeItem('propard_chatgpt_pending_draft');
+  } catch {}
+
   const fragment = window.location.hash.startsWith('#')
     ? window.location.hash.slice(1)
     : window.location.hash;
@@ -15,7 +19,7 @@ function readIncomingDraft() {
   window.history.replaceState({}, '', window.location.pathname + window.location.search);
 
   if (recipient && message && nonce) {
-    if (message.length > 2000) return null;
+    if (recipient.trim().length > 32 || message.length > 2000 || !/^[a-f0-9-]{16,64}$/i.test(nonce)) return null;
     try {
       if (localStorage.getItem(`propard_chatgpt_sent_${nonce}`) === 'sent') return null;
     } catch {}
