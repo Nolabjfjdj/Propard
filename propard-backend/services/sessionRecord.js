@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { recordSecurityIp } = require('./securityIpLog');
 
 async function recordIssuedSession(userId, token, req, eventType) {
   const jwt = require('jsonwebtoken');
@@ -64,6 +65,12 @@ async function recordIssuedSession(userId, token, req, eventType) {
     ],
     { updatePipeline: true }
   );
+
+  try {
+    await recordSecurityIp(userId, req, eventType);
+  } catch (error) {
+    console.error('Security IP logging failed:', error.message);
+  }
 
   const after = await User.findById(userId).select('+activeSessions').lean();
   const remaining = new Set((after?.activeSessions || []).map(session => session.jti));
