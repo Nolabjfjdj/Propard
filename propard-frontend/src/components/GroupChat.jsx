@@ -82,6 +82,7 @@ export default function GroupChat({
 
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [awaitingAttachmentAck, setAwaitingAttachmentAck] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const pendingAttachmentIdsRef = useRef([]);
 
@@ -771,6 +772,7 @@ export default function GroupChat({
         const senderId = (message.sender?._id || message.sender)?.toString();
         if (senderId === myId && Array.isArray(message.attachments) && message.attachments.length) {
           pendingAttachmentIdsRef.current = [];
+          setPendingAttachments([]);
           setAwaitingAttachmentAck(false);
         }
 
@@ -966,6 +968,7 @@ export default function GroupChat({
       const pendingIds = pendingAttachmentIdsRef.current;
       pendingAttachmentIdsRef.current = [];
       setAwaitingAttachmentAck(false);
+      setPendingAttachments([]);
       Promise.all(pendingIds.map(id =>
         api.delete(`/api/files/${id}`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -1871,48 +1874,36 @@ export default function GroupChat({
    */
   const sendMessage =
     async () => {
-      const plaintext =
-        input.trim();
+      const plaintext = input.trim();
+      const attachmentIds = pendingAttachments.map(file => file.id);
 
-      if (!plaintext) {
-        return;
-      }
+      if (!plaintext && attachmentIds.length === 0) return;
 
       if (!key) {
-        setLoadError(
-          'Chiffrement indisponible : la clé du groupe n’est pas disponible.'
-        );
-
-        setTimeout(() => {
-          setLoadError(null);
-        }, 4000);
-
+        setLoadError('Chiffrement indisponible : la clé du groupe n’est pas disponible.');
+        setTimeout(() => setLoadError(null), 4000);
         return;
       }
 
       try {
-        const encryptedContent =
-          await encryptMessage(
-            key,
-            plaintext
-          );
-
+        const encryptedContent = await encryptMessage(key, plaintext);
+        if (attachmentIds.length) {
+          pendingAttachmentIdsRef.current = attachmentIds;
+          setAwaitingAttachmentAck(true);
+        }
         socket.emit('sendGroupMessage', {
           groupId: group._id,
           content: encryptedContent,
           keyVersion: group.keyVersion || 1,
+          ...(attachmentIds.length ? { attachmentIds } : {}),
           expiresIn: messageExpiry
         });
-
         setInput('');
         setMentionQuery(null);
         setMentionStart(-1);
       } catch (err) {
         console.error(err);
-
-        setLoadError(
-          'Impossible de chiffrer le message.'
-        );
+        setLoadError('Impossible de chiffrer le message.');
       }
     };
 
@@ -1957,7 +1948,7 @@ export default function GroupChat({
     return true;
   };
 
-  const handleFilesSelected = async files => {
+  const handleFilesSelected = async (files, options = {}) => {
     if (messageExpiry > 0) {
       setLoadError('Les messages éphémères sont actuellement limités au texte, sans pièce jointe.');
       return;
@@ -1969,7 +1960,6 @@ export default function GroupChat({
 
     const totalSize = files.reduce((total, file) => total + file.size, 0);
     const maxBatchSize = 2 * 1024 * 1024 * 1024;
-
     if (files.length > 10 || totalSize > maxBatchSize) {
       setLoadError('La sélection est limitée à 10 fichiers et 2 Go au total.');
       return;
@@ -1977,13 +1967,11 @@ export default function GroupChat({
 
     setUploadingFiles(true);
     setUploadProgress(0);
-
     let completedBytes = 0;
     const uploadedIds = [];
     const batchId = crypto.randomUUID();
 
     try {
-
       for (const file of files) {
         const fileId = await uploadConversationFile({
           file,
@@ -1995,37 +1983,36 @@ export default function GroupChat({
           token,
           batchId,
           onProgress: progress => {
-            setUploadProgress(Math.min(
-              99,
-              Math.round((completedBytes + file.size * progress / 100) / totalSize * 100)
-            ));
+            setUploadProgress(Math.min(99, Math.round((completedBytes + file.size * progress / 100) / totalSize * 100)));
           }
         });
-
         uploadedIds.push(fileId);
         completedBytes += file.size;
       }
 
-      const encryptedContent = await encryptMessage(key, input.trim());
-
-      pendingAttachmentIdsRef.current = uploadedIds;
-      setAwaitingAttachmentAck(true);
-      socket.emit('sendGroupMessage', {
-        groupId: group._id,
-        content: encryptedContent,
-        keyVersion: group.keyVersion || 1,
-        attachmentIds: uploadedIds
-      });
-
-      setInput('');
-      setMentionQuery(null);
-      setMentionStart(-1);
+      if (options.immediate) {
+        const encryptedContent = await encryptMessage(key, input.trim());
+        pendingAttachmentIdsRef.current = uploadedIds;
+        setAwaitingAttachmentAck(true);
+        socket.emit('sendGroupMessage', {
+          groupId: group._id,
+          content: encryptedContent,
+          keyVersion: group.keyVersion || 1,
+          attachmentIds: uploadedIds
+        });
+        setInput('');
+        setMentionQuery(null);
+        setMentionStart(-1);
+      } else {
+        setPendingAttachments(previous => [
+          ...previous,
+          ...files.map((file, index) => ({ id: uploadedIds[index], name: file.name, size: file.size, type: file.type }))
+        ]);
+      }
     } catch (error) {
-      await Promise.all(uploadedIds.map(id =>
-        api.delete(`/api/files/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        }).catch(() => {})
-      ));
+      await Promise.all(uploadedIds.map(id => api.delete(`/api/files/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {})));
       console.error('Erreur envoi fichiers de groupe:', error);
       setLoadError(error.response?.data?.error || error.message || 'Impossible d’envoyer les fichiers.');
     } finally {
@@ -3208,6 +3195,17 @@ export default function GroupChat({
         </div>
       )}
 
+      {pendingAttachments.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
+          {pendingAttachments.map(file => (
+            <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, maxWidth: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 9, background: 'var(--bg-tertiary)' }}>
+              <PropardIcon name="file" size={17} />
+              <span style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{file.name}</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{(file.size / 1024 / 1024).toFixed(2)} Mo</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div
         style={
           styles.inputBar
@@ -3434,7 +3432,7 @@ export default function GroupChat({
           }
           disabled={
             !key ||
-            !input.trim() ||
+            (!input.trim() && pendingAttachments.length === 0) ||
             uploadingFiles ||
             awaitingAttachmentAck
           }
