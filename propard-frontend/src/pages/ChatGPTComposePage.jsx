@@ -3,8 +3,6 @@ import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import AppPage from './AppPage';
 
-const PENDING_DRAFT_KEY = 'propard_chatgpt_pending_draft';
-
 function readIncomingDraft() {
   const fragment = window.location.hash.startsWith('#')
     ? window.location.hash.slice(1)
@@ -17,18 +15,14 @@ function readIncomingDraft() {
   window.history.replaceState({}, '', window.location.pathname + window.location.search);
 
   if (recipient && message && nonce) {
-    const draft = { recipient: recipient.trim(), message, nonce };
-    sessionStorage.setItem(PENDING_DRAFT_KEY, JSON.stringify(draft));
-    return draft;
+    if (message.length > 2000) return null;
+    try {
+      if (localStorage.getItem(`propard_chatgpt_sent_${nonce}`) === 'sent') return null;
+    } catch {}
+    return { recipient: recipient.trim(), message, nonce };
   }
 
-  try {
-    const saved = sessionStorage.getItem(PENDING_DRAFT_KEY);
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    sessionStorage.removeItem(PENDING_DRAFT_KEY);
-    return null;
-  }
+  return null;
 }
 
 export default function ChatGPTComposePage() {
@@ -39,6 +33,7 @@ export default function ChatGPTComposePage() {
     typeof draft.recipient === 'string' &&
     draft.recipient.trim() &&
     typeof draft.message === 'string' &&
+    draft.message.length <= 2000 &&
     draft.message.trim() &&
     typeof draft.nonce === 'string' &&
     /^[a-f0-9-]{16,64}$/i.test(draft.nonce)
