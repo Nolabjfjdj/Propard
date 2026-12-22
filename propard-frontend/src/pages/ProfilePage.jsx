@@ -853,7 +853,7 @@ export default function ProfilePage({
                 ? '...'
                 : pushEnabled
                   ? 'Désactiver les notifications'
-                  : '🔔 Activer les notifications'}
+                  : <><PropardIcon name="bell" size={15} /> Activer les notifications</>}
             </button>
 
             {pushMessage && (
@@ -983,7 +983,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    ✏ Modifier le surnom
+                    <><PropardIcon name="pencil" size={15} /> Modifier le surnom</>
                   </button>
 
                   <button
@@ -998,7 +998,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    🗑 Supprimer l'ami
+                    <><PropardIcon name="trash" size={15} /> Supprimer l'ami</>
                   </button>
 
                   <button
@@ -1013,7 +1013,7 @@ export default function ProfilePage({
                       setMenuOpen(false);
                     }}
                   >
-                    🚫 Bloquer
+                    <><PropardIcon name="ban" size={15} /> Bloquer</>
                   </button>
                 </div>
               )}
@@ -1068,7 +1068,7 @@ export default function ProfilePage({
                 setConfirmAction('block')
               }
             >
-              🚫 Bloquer
+              <><PropardIcon name="ban" size={15} /> Bloquer</>
             </button>
           </div>
         )}
