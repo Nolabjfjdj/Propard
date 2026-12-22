@@ -3221,7 +3221,7 @@ export default function GroupChat({
             <option value={0}>Durée : Normal</option><option value={3600}>Durée : 1 heure</option><option value={86400}>Durée : 24 heures</option><option value={604800}>Durée : 7 jours</option>
           </select>
           <FileUploadButton onFilesSelected={handleFilesSelected} disabled={!key || awaitingAttachmentAck || messageExpiry > 0} uploading={uploadingFiles} progress={uploadProgress} />
-          <VoiceMessageRecorder disabled={!key || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />
+
           <button type="button" onClick={() => { setPollOpen(true); setShowComposerMenu(false); }} disabled={!key || uploadingFiles || awaitingAttachmentAck} style={styles.menuActionButton}>Sondage</button>
           <ScheduledMessageControl token={token} scope="group" conversationId={group?._id} disabled={!key || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
           <EmojiPicker onSelect={emoji => { setInput(value => value + emoji); setShowComposerMenu(false); }} />
