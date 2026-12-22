@@ -16,6 +16,7 @@ export default function SettingsPage() {
   const [connectedApps, setConnectedApps] = useState([]);
   const [securityEvents, setSecurityEvents] = useState([]);
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
+  const [propardAIVisible, setPropardAIVisible] = useState(() => localStorage.getItem('propard_ai_hidden') !== 'true');
   const [readReceiptsLoading, setReadReceiptsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +56,12 @@ export default function SettingsPage() {
       .then(response => setReadReceiptsEnabled(response.data.readReceiptsEnabled !== false))
       .catch(error => console.error('Impossible de charger les préférences de lecture:', error));
   }, [token]);
+
+  const updatePropardAIVisibility = visible => {
+    localStorage.setItem('propard_ai_hidden', visible ? 'false' : 'true');
+    setPropardAIVisible(visible);
+    window.dispatchEvent(new CustomEvent('propard-ai-visibility-change', { detail: { visible } }));
+  };
 
   const updateReadReceipts = async enabled => {
     setReadReceiptsLoading(true);
@@ -443,6 +450,17 @@ export default function SettingsPage() {
             </span>
             <span style={styles.arrow}>›</span>
           </button>
+          <div style={{ ...styles.card, marginTop: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-primary)', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={propardAIVisible}
+                onChange={event => updatePropardAIVisibility(event.target.checked)}
+              />
+              Afficher la conversation Propard AI
+            </label>
+            <p style={styles.description}>Afficher ou masquer Propard AI dans la liste des conversations.</p>
+          </div>
           </>
         )}
         {section === 'reminders' && (
