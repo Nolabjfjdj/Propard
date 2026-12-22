@@ -777,7 +777,7 @@ export default function StaffPage() {
                 <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-tertiary)' }}>
                   <strong>Dernière adresse IP de connexion</strong>
                   <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
-                    {lookupResult.latestIp?.address || 'Aucune adresse IP enregistrée'}
+                    {lookupResult.latestIp?.address || (lookupResult.latestIp?.decryptionFailed ? 'Une adresse IP est enregistrée, mais son déchiffrement a échoué.' : 'Aucune adresse IP enregistrée')}
                   </div>
                   {lookupResult.latestIp?.recordedAt && (
                     <small style={{ display: 'block', marginTop: 4, color: 'var(--text-secondary)' }}>
