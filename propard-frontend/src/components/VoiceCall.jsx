@@ -2050,7 +2050,7 @@ export default function VoiceCall({
                 onClick={declineCall}
                 aria-label="Refuser"
               >
-                <PropardIcon name="phone" />
+                <PropardIcon name="phoneOff" />
               </button>
             </>
           ) : (
@@ -2123,7 +2123,7 @@ export default function VoiceCall({
                 onClick={hangUp}
                 aria-label="Raccrocher"
               >
-                <PropardIcon name="phone" />
+                <PropardIcon name="phoneOff" />
               </button>
             </>
           )}
