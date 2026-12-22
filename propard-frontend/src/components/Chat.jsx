@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import api from '../utils/api';
 import socket from '../socket';
@@ -1470,7 +1471,7 @@ export default function Chat({
               aria-label="Appel vocal"
               onClick={() => setInCall({ video: false })}
             >
-              📞
+              <PropardIcon name="phone" />
             </button>
             <button
               style={styles.callBtn}
@@ -1478,7 +1479,7 @@ export default function Chat({
               aria-label="Appel vidéo"
               onClick={() => setInCall({ video: true })}
             >
-              📹
+              <PropardIcon name="video" />
             </button>
           </div>
 
