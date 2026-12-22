@@ -3420,6 +3420,8 @@ export default function GroupChat({
 
         </div>
 
+        {isMobile && <VoiceMessageRecorder disabled={!key || uploadingFiles || awaitingAttachmentAck || messageExpiry > 0} onRecorded={handleFilesSelected} />}
+
         {!isMobile && <>
         <button type="button" onClick={() => setPollOpen(true)} disabled={!key || uploadingFiles || awaitingAttachmentAck} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '7px 9px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: 11 }}>Sondage</button>
         <ScheduledMessageControl token={token} scope="group" conversationId={group?._id} disabled={!key || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
