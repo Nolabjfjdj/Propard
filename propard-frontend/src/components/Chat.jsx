@@ -40,6 +40,8 @@ export default function Chat({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [input, setInput] = useState('');
+  const [incomingDraftPending, setIncomingDraftPending] = useState(false);
+  const initialDraftAppliedRef = useRef(false);
   const [messageExpiry, setMessageExpiry] = useState(0);
   const [pollOpen, setPollOpen] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
@@ -779,8 +781,8 @@ export default function Chat({
     };
   }, []);
 
-  const sendMessage = useCallback(async draftOverride => {
-    const plaintext = typeof draftOverride === 'string' ? draftOverride.trim() : input.trim();
+  const sendMessage = useCallback(async () => {
+    const plaintext = input.trim();
 
     if (!plaintext) return false;
 
@@ -806,6 +808,14 @@ export default function Chat({
       });
 
       setInput('');
+      if (incomingDraftPending && initialDraft?.nonce) {
+        try {
+          localStorage.setItem(`propard_chatgpt_sent_${initialDraft.nonce}`, 'sent');
+        } catch {}
+        sessionStorage.removeItem('propard_chatgpt_pending_draft');
+        setIncomingDraftPending(false);
+        onInitialDraftSent?.();
+      }
       return true;
     } catch (err) {
       console.error(err);
@@ -815,35 +825,23 @@ export default function Chat({
       );
       return false;
     }
-  }, [input, sharedKey, friend?._id, messageExpiry]);
+  }, [input, sharedKey, friend?._id, messageExpiry, incomingDraftPending, initialDraft?.nonce, onInitialDraftSent]);
 
   useEffect(() => {
-    if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey) return;
+    if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey || initialDraftAppliedRef.current) return;
 
     const sentKey = `propard_chatgpt_sent_${initialDraft.nonce}`;
-    const previousStatus = localStorage.getItem(sentKey);
-    if (previousStatus === 'sent' || previousStatus === 'pending') return;
-    if (previousStatus === 'failed') {
-      setInput(initialDraft.message);
+    if (localStorage.getItem(sentKey) === 'sent') {
+      sessionStorage.removeItem('propard_chatgpt_pending_draft');
+      initialDraftAppliedRef.current = true;
       return;
     }
 
-    localStorage.setItem(sentKey, 'pending');
-
-    const sendDraft = async () => {
-      const sent = await sendMessage(initialDraft.message);
-      if (sent) {
-        localStorage.setItem(sentKey, 'sent');
-        sessionStorage.removeItem('propard_chatgpt_pending_draft');
-        onInitialDraftSent?.();
-      } else {
-        localStorage.setItem(sentKey, 'failed');
-        setInput(initialDraft.message);
-      }
-    };
-
-    sendDraft();
-  }, [initialDraft, sharedKey, sendMessage, onInitialDraftSent]);
+    setInput(initialDraft.message);
+    setIncomingDraftPending(true);
+    initialDraftAppliedRef.current = true;
+    sessionStorage.removeItem('propard_chatgpt_pending_draft');
+  }, [initialDraft, sharedKey]);
 
   const scheduleMessage = async dueAt => {
     const plaintext = input.trim();
@@ -1928,6 +1926,11 @@ export default function Chat({
         );
       })()}
 
+       {incomingDraftPending && (
+        <div role="status" style={{ padding: '8px 12px', margin: '0 12px 8px', borderRadius: 8, background: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: 12 }}>
+          Brouillon reçu de ChatGPT, vérifie le message puis clique sur Envoyer.
+        </div>
+      )}
        <div style={styles.inputBar}>
         <select
           aria-label="Durée avant disparition du message"
