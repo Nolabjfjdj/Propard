@@ -1300,7 +1300,7 @@ export default function AppPage({
               aria-label="Rejoindre le Discord de Propard"
               title="Discord"
             >
-              <img src="/icons/discord.svg" alt="Discord" style={{ width: 22, height: 22, display: 'block' }} />
+              <img src="/icons/discord.svg" alt="Discord" style={{ width: 22, height: 22, display: 'block', filter: theme === 'dark' ? 'invert(1)' : 'none' }} />
             </a>
 
             <button
