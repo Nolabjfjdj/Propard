@@ -82,6 +82,10 @@ test('parses OAuth scope strings separated by spaces, tabs, and newlines', () =>
     ['profile.read', 'friends.read', 'groups.read', 'offline_access']
   );
   assert.deepEqual(parseScopeString('  profile.read   groups.read  '), ['profile.read', 'groups.read']);
+  assert.deepEqual(
+    parseScopeString('profile.read friend_requests.read knowledge.read'),
+    ['profile.read', 'friend_requests.read', 'knowledge.read']
+  );
   assert.equal(parseScopeString('profile.read unknown.read'), null);
   assert.equal(parseScopeString('   '), null);
   assert.equal(parseScopeString(['profile.read']), null);
