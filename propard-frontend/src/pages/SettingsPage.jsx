@@ -1,3 +1,4 @@
+import PropardIcon from '../components/PropardIcon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
 import api from '../utils/api';
@@ -512,7 +513,7 @@ export default function SettingsPage() {
                 fontWeight: 600
               }}
             >
-              {theme === 'dark' ? '☾ Thème sombre activé · Passer au thème clair' : '☀ Thème clair activé · Passer au thème sombre'}
+              <><PropardIcon name={theme === 'dark' ? 'moon' : 'sun'} size={18} /> {theme === 'dark' ? 'Thème sombre activé · Passer au thème clair' : 'Thème clair activé · Passer au thème sombre'}</>
             </button>
             <div style={{ height: 1, background: 'var(--border)', margin: '22px 0' }} />
             <strong>Couleur d’accent</strong>
