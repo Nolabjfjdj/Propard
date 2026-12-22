@@ -2041,7 +2041,7 @@ export default function VoiceCall({
                 onClick={answerCall}
                 aria-label="Accepter"
               >
-                📞
+                <PropardIcon name="phone" />
               </button>
 
               <button
@@ -2049,7 +2049,7 @@ export default function VoiceCall({
                 onClick={declineCall}
                 aria-label="Refuser"
               >
-                📵
+                <PropardIcon name="phone" />
               </button>
             </>
           ) : (
@@ -2066,7 +2066,7 @@ export default function VoiceCall({
                     onClick={toggleMute}
                     aria-label={muted ? 'Réactiver le micro' : 'Couper le micro'}
                   >
-                    {muted ? '🔇' : '🎤'}
+                    {muted ? <PropardIcon name="micOff" /> : <PropardIcon name="mic" />}
                   </button>
                   <>
                       <button
@@ -2075,7 +2075,7 @@ export default function VoiceCall({
                         aria-label={isScreenSharing ? 'Arrêter le partage d’écran' : 'Partager l’écran'}
                         title={isScreenSharing ? 'Arrêter le partage d’écran' : 'Partager l’écran'}
                       >
-                        {isScreenSharing ? '⏹️' : '🖥️'}
+                        {isScreenSharing ? <PropardIcon name="stop" /> : <PropardIcon name="monitor" />}
                       </button>
                       <button
                         style={{ ...styles.muteBtn, background: screenShareSettingsOpen ? 'var(--accent-glow)' : 'var(--bg-hover)' }}
@@ -2083,7 +2083,7 @@ export default function VoiceCall({
                         aria-label="Paramètres du partage d’écran"
                         title="Paramètres du partage d’écran"
                       >
-                        ⚙️
+                        <PropardIcon name="settings" />
                       </button>
                     </>
                   {videoCall && (
@@ -2098,20 +2098,20 @@ export default function VoiceCall({
                       onClick={toggleCamera}
                       aria-label={cameraEnabled ? 'Couper la caméra' : 'Réactiver la caméra'}
                     >
-                      {cameraEnabled ? '📹' : '🚫'}
+                      {cameraEnabled ? <PropardIcon name="video" /> : <PropardIcon name="cameraOff" />}
                     </button>
                     <button
                       style={{ ...styles.muteBtn, background: mirrorEnabled ? 'var(--accent-glow)' : 'var(--bg-hover)' }}
                       onClick={toggleMirror}
                       aria-label={mirrorEnabled ? 'Désactiver le mode miroir' : 'Activer le mode miroir'}
                       title={mirrorEnabled ? 'Désactiver le mode miroir' : 'Activer le mode miroir'}
-                    >↔️</button>
+                    ><PropardIcon name="flip" /></button>
                     <button
                       style={{ ...styles.muteBtn, background: 'var(--bg-hover)' }}
                       onClick={() => void switchCamera()}
                       aria-label="Retourner la caméra"
                       title="Retourner la caméra"
-                    >🔄</button>
+                    ><PropardIcon name="refresh" /></button>
                     </>
                   )}
                 </>
@@ -2122,7 +2122,7 @@ export default function VoiceCall({
                 onClick={hangUp}
                 aria-label="Raccrocher"
               >
-                📵
+                <PropardIcon name="phone" />
               </button>
             </>
           )}
