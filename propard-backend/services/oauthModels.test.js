@@ -16,8 +16,15 @@ test('OAuth client model restricts public-client registration capabilities', () 
   assert.ok(schema.path('responseTypes').doValidateSync(['token']));
   assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'friends.read']), undefined);
   assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'offline_access']), undefined);
+  assert.equal(schema.path('scopes').doValidateSync(['profile.read', 'friend_requests.read', 'knowledge.read']), undefined);
   assert.ok(schema.path('scopes').doValidateSync(['profile.read', 'messages.read']));
   assert.equal(schema.path('clientId').options.unique, true);
+  assert.ok(schema.path('lastUsedAt'));
+  assert.equal(schema.path('expiresAt').options.required, true);
+  assert.equal(
+    schema.indexes().some(([keys, options]) => keys.expiresAt === 1 && options.expireAfterSeconds === 0),
+    true
+  );
 });
 
 test('authorization codes are hashed, PKCE-bound, scoped and expire automatically', () => {
