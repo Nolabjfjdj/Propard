@@ -12,6 +12,7 @@ export default function SettingsPage() {
   const [section, setSection] = useState('main');
   const [passkeys, setPasskeys] = useState([]);
   const [sessions, setSessions] = useState([]);
+  const [connectedApps, setConnectedApps] = useState([]);
   const [securityEvents, setSecurityEvents] = useState([]);
   const [readReceiptsEnabled, setReadReceiptsEnabled] = useState(true);
   const [readReceiptsLoading, setReadReceiptsLoading] = useState(false);
@@ -95,6 +96,35 @@ export default function SettingsPage() {
     }
   }, [headers]);
 
+  const loadConnectedApps = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await api.get('/oauth/connected-apps', { headers });
+      setConnectedApps(response.data.apps || []);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Impossible de charger les applications connectées.');
+    } finally {
+      setLoading(false);
+    }
+  }, [headers]);
+
+  const revokeConnectedApp = async app => {
+    if (!window.confirm(`Révoquer l’accès de ${app.client_name} à ton compte Propard ?`)) return;
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/oauth/connected-apps/${encodeURIComponent(app.client_id)}/revoke`, {}, { headers });
+      setConnectedApps(previous => previous.filter(item => item.client_id !== app.client_id));
+      setNotice(`L’accès de ${app.client_name} a été révoqué.`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Impossible de révoquer cette application.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const loadSecurityEvents = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -150,14 +180,15 @@ export default function SettingsPage() {
     if (section === 'a2f') loadPasskeys();
     if (section === 'sessions') loadSessions();
     if (section === 'security-history') loadSecurityEvents();
-  }, [section, loadPasskeys, loadSessions, loadSecurityEvents]);
+    if (section === 'connected-apps') loadConnectedApps();
+  }, [section, loadPasskeys, loadSessions, loadSecurityEvents, loadConnectedApps]);
 
   const goBack = () => {
     if (section === 'e2ee') {
       setSection('security');
       return;
     }
-    if (section === 'a2f' || section === 'sessions' || section === 'security-history') {
+    if (section === 'a2f' || section === 'sessions' || section === 'security-history' || section === 'connected-apps') {
       setSection('security');
       return;
     }
@@ -528,6 +559,14 @@ export default function SettingsPage() {
               </span>
               <span style={styles.arrow}>›</span>
             </button>
+            <button type="button" style={{ ...styles.row, marginTop: '12px' }} onClick={() => setSection('connected-apps')}>
+              <span style={styles.icon}>◈</span>
+              <span style={styles.rowContent}>
+                <strong>Applications connectées</strong>
+                <small>Consulter et révoquer les accès OAuth, dont ChatGPT</small>
+              </span>
+              <span style={styles.arrow}>›</span>
+            </button>
             <button type="button" style={{ ...styles.row, marginTop: '12px' }} onClick={() => setSection('security-history')}>
               <span style={styles.icon}>◷</span>
               <span style={styles.rowContent}>
@@ -607,6 +646,34 @@ export default function SettingsPage() {
             <button type="button" style={{ ...styles.danger, width: '100%', marginTop: 12 }} onClick={revokeAllSessions} disabled={loading}>
               Déconnecter tous les appareils
             </button>
+          </div>
+        )}
+        {section === 'connected-apps' && (
+          <div style={styles.card}>
+            <strong>Applications connectées</strong>
+            <p style={styles.description}>Ces applications disposent d’un accès OAuth à ton compte Propard. Révoquer une application invalide immédiatement ses jetons d’accès et de renouvellement.</p>
+            {error && <p role="alert" style={styles.error}>{error}</p>}
+            {notice && <p role="status" style={styles.success}>{notice}</p>}
+            {loading && <p style={styles.description}>Chargement…</p>}
+            {!loading && connectedApps.length === 0 && (
+              <div style={styles.empty}>
+                <strong>Aucune application connectée</strong>
+                <p>Les applications autorisées apparaîtront ici.</p>
+              </div>
+            )}
+            {connectedApps.map(app => (
+              <div key={app.client_id} style={styles.passkey}>
+                <div style={styles.passkeyInfo}>
+                  <strong>{app.client_name}</strong>
+                  <small>Connectée le {new Date(app.connected_at).toLocaleString('fr-FR')}</small>
+                  <small>Jeton de renouvellement jusqu’au {new Date(app.expires_at).toLocaleString('fr-FR')}</small>
+                </div>
+                <div style={styles.actions}>
+                  <button type="button" style={styles.danger} onClick={() => revokeConnectedApp(app)} disabled={loading}>Révoquer</button>
+                </div>
+              </div>
+            ))}
+            <button type="button" style={styles.secondary} onClick={loadConnectedApps} disabled={loading}>Actualiser</button>
           </div>
         )}
         {section === 'security-history' && (
