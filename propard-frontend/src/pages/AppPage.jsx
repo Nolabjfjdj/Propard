@@ -40,6 +40,7 @@ export default function AppPage({
   const [friendKeyChangeWarning, setFriendKeyChangeWarning] = useState(null);
 
   const [selectedGroup, setSelectedGroup] = useState(null);
+  const [groupProfileOpen, setGroupProfileOpen] = useState(false);
 
   const [showGroupManager, setShowGroupManager] = useState(false);
 
@@ -1553,7 +1554,7 @@ export default function AppPage({
 
         {isMobile &&
           (selectedFriend ||
-            selectedGroup ||
+            (selectedGroup && !groupProfileOpen) ||
             selectedProfile ||
             friendNotFound) && (
             <div style={styles.mobileHeader}>
@@ -1630,6 +1631,7 @@ export default function AppPage({
             token={token}
             userId={user?.id}
             hideIp={hideIp}
+            onProfileVisibilityChange={setGroupProfileOpen}
             onBack={handleBack}
             onDeleted={handleGroupDeleted}
             onGrabStart={payload =>
