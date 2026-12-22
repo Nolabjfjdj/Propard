@@ -495,7 +495,9 @@ export default function StaffPage() {
       const response = await request('get', `/api/staff/users/search?username=${encodeURIComponent(lookupUsername.trim())}`);
       const found = {
         ...response.data.user,
-        latestIp: response.data.latestIp
+        latestIp: response.data.latestIp,
+        latestIps: response.data.latestIps,
+        ipDecryptionFailed: response.data.ipDecryptionFailed
       };
       setLookupResult(found);
       setTargetUserId(found._id);
