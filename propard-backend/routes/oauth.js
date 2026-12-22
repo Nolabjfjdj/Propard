@@ -421,17 +421,34 @@ router.get('/oauth/connected-apps', authMiddleware, connectedAppsLimiter, async 
 
   try {
     const now = new Date();
-    const activeRefreshTokens = await OAuthRefreshToken.find({
-      userId: req.user.id,
-      revokedAt: null,
-      expiresAt: { $gt: now }
-    }).select('clientId createdAt expiresAt').lean();
+    const [activeAccessTokens, activeRefreshTokens] = await Promise.all([
+      OAuthAccessToken.find({
+        userId: req.user.id,
+        revokedAt: null,
+        expiresAt: { $gt: now }
+      }).select('clientId createdAt expiresAt').lean(),
+      OAuthRefreshToken.find({
+        userId: req.user.id,
+        revokedAt: null,
+        expiresAt: { $gt: now }
+      }).select('clientId createdAt expiresAt').lean()
+    ]);
 
     const latestByClient = new Map();
-    for (const token of activeRefreshTokens) {
+    for (const token of [...activeAccessTokens, ...activeRefreshTokens]) {
       const current = latestByClient.get(token.clientId);
-      if (!current || new Date(token.createdAt) > new Date(current.createdAt)) {
-        latestByClient.set(token.clientId, token);
+      if (!current) {
+        latestByClient.set(token.clientId, {
+          createdAt: token.createdAt,
+          expiresAt: token.expiresAt
+        });
+        continue;
+      }
+      if (new Date(token.createdAt) < new Date(current.createdAt)) {
+        current.createdAt = token.createdAt;
+      }
+      if (new Date(token.expiresAt) > new Date(current.expiresAt)) {
+        current.expiresAt = token.expiresAt;
       }
     }
 
