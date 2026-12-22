@@ -19,7 +19,6 @@ const { ROLE_LEVELS, roleLevel, requireStaffRole, canManageRole } = require('../
 const { effectiveStaffRole } = require('../utils/staffAllowlist');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
-const { isSoleOwner } = require('../utils/staffAllowlist');
 const { deleteFilesForUser, deleteFilesForGroup } = require('../services/fileCleanup');
 const { revokeAllSessions } = require('../services/sessionRevocation');
 
@@ -52,13 +51,6 @@ function checkAnnouncementKey(providedKey) {
   const provided = Buffer.from(providedKey);
   const expected = Buffer.from(expectedKey);
   return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
-}
-
-function requireSoleOwner(req, res, next) {
-  if (req.user?.staffRole !== 'owner' || !isSoleOwner(req.user.id)) {
-    return res.status(403).json({ error: 'Seul le propriétaire unique peut gérer les annonces globales.' });
-  }
-  return next();
 }
 
 const announcementLimiter = createRateLimiter({
@@ -212,7 +204,7 @@ router.get('/security/ip-logs/:userId', requireStaffRole('owner'), async (req, r
   }
 });
 
-router.post('/announcements/create', requireStaffRole('owner'), requireSoleOwner, announcementLimiter, async (req, res) => {
+router.post('/announcements/create', requireStaffRole('owner'), announcementLimiter, async (req, res) => {
   try {
     const { announcementKey, title, message } = req.body || {};
     if (!checkAnnouncementKey(announcementKey)) return res.status(403).json({ error: 'Clé annonce incorrecte.' });
@@ -255,7 +247,7 @@ router.post('/announcements/create', requireStaffRole('owner'), requireSoleOwner
   }
 });
 
-router.post('/announcements/delete', requireStaffRole('owner'), requireSoleOwner, announcementLimiter, async (req, res) => {
+router.post('/announcements/delete', requireStaffRole('owner'), announcementLimiter, async (req, res) => {
   try {
     const { announcementKey } = req.body || {};
     if (!checkAnnouncementKey(announcementKey)) return res.status(403).json({ error: 'Clé annonce incorrecte.' });
