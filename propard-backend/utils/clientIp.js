@@ -1,44 +1,53 @@
 const net = require('net');
-const proxyaddr = require('proxy-addr');
+const { timingSafeEqual } = require('crypto');
 
-function getTrustedCloudflareProxy() {
-  const ranges = String(process.env.CLOUDFLARE_TRUSTED_PROXY_IPS || '')
-    .split(',')
-    .map(value => value.trim())
-    .filter(Boolean);
+const ORIGIN_TOKEN_HEADER = 'x-propard-origin-token';
 
-  if (!ranges.length) return null;
-
-  try {
-    return proxyaddr.compile(ranges);
-  } catch (error) {
-    console.error('CLOUDFLARE_TRUSTED_PROXY_IPS invalide:', error.message);
-    return null;
+function getHeader(req, name) {
+  if (typeof req.get === 'function') {
+    return req.get(name);
   }
+
+  return req.headers?.[name.toLowerCase()];
+}
+
+function hasTrustedCloudflareOrigin(req) {
+  if (process.env.TRUST_CF_HEADERS !== 'true') return false;
+
+  const expectedToken = process.env.CLOUDFLARE_ORIGIN_TOKEN;
+  const receivedToken = getHeader(req, ORIGIN_TOKEN_HEADER);
+
+  if (
+    typeof expectedToken !== 'string' ||
+    Buffer.byteLength(expectedToken, 'utf8') < 32 ||
+    typeof receivedToken !== 'string'
+  ) {
+    return false;
+  }
+
+  const expected = Buffer.from(expectedToken, 'utf8');
+  const received = Buffer.from(receivedToken, 'utf8');
+
+  return expected.length === received.length && timingSafeEqual(expected, received);
 }
 
 function getClientIp(req) {
-  const trustedProxyAddress = typeof req.ip === 'string' ? req.ip.trim() : '';
+  if (hasTrustedCloudflareOrigin(req)) {
+    const cloudflareIpv6 = getHeader(req, 'cf-connecting-ipv6');
+    if (typeof cloudflareIpv6 === 'string') {
+      const normalized = cloudflareIpv6.trim();
+      if (net.isIP(normalized) === 6) return normalized;
+    }
 
-  if (process.env.TRUST_CF_HEADERS === 'true') {
-    const isTrustedCloudflare = getTrustedCloudflareProxy();
-
-    if (trustedProxyAddress && isTrustedCloudflare?.(trustedProxyAddress, 0)) {
-      const cloudflareIpv6 = req.get('cf-connecting-ipv6');
-      if (typeof cloudflareIpv6 === 'string') {
-        const normalized = cloudflareIpv6.trim();
-        if (net.isIP(normalized) === 6) return normalized;
-      }
-
-      const cloudflareIp = req.get('cf-connecting-ip');
-      if (typeof cloudflareIp === 'string') {
-        const normalized = cloudflareIp.trim();
-        if (net.isIP(normalized)) return normalized;
-      }
+    const cloudflareIp = getHeader(req, 'cf-connecting-ip');
+    if (typeof cloudflareIp === 'string') {
+      const normalized = cloudflareIp.trim();
+      if (net.isIP(normalized)) return normalized;
     }
   }
 
-  return net.isIP(trustedProxyAddress) ? trustedProxyAddress : null;
+  const fallbackIp = typeof req.ip === 'string' ? req.ip.trim() : '';
+  return net.isIP(fallbackIp) ? fallbackIp : null;
 }
 
 module.exports = { getClientIp };

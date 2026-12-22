@@ -525,7 +525,7 @@ METERED20_SECRET_KEY=
 
 ### Proxy Cloudflare et adresses IP
 
-Lorsque le trafic passe par Cloudflare, définir `TRUST_CF_HEADERS=true` et renseigner `CLOUDFLARE_TRUSTED_PROXY_IPS` avec toutes les plages IPv4 et IPv6 officielles de Cloudflare, séparées par des virgules. Les listes officielles sont publiées sur `https://www.cloudflare.com/ips-v4` et `https://www.cloudflare.com/ips-v6`. Ne jamais faire confiance aux en-têtes Cloudflare sans vérifier que le proxy correspondant appartient à ces plages. Après déploiement, vérifier une entrée du journal d'audit depuis une connexion externe : elle doit contenir l'adresse IP du client et non une adresse privée `10.x`. Ne modifier le nombre de proxies de confiance Express qu'après avoir confirmé la chaîne réelle des proxies dans les journaux.
+Lorsque le trafic passe par Cloudflare avant d'atteindre le backend Render, définir `TRUST_CF_HEADERS=true` et `CLOUDFLARE_ORIGIN_TOKEN` avec un secret aléatoire d'au moins 32 octets. Configurer une règle Cloudflare de transformation des en-têtes de requête qui ajoute `X-Propard-Origin-Token` avec exactement la même valeur, uniquement pour le nom d'hôte utilisé par le backend Propard. Ne jamais exposer ce secret dans le frontend, le dépôt ou les journaux. Le backend ne fait confiance à `CF-Connecting-IP` et `CF-Connecting-IPv6` que si le token reçu correspond en temps constant au secret configuré. Sans token valide, il utilise l'adresse `req.ip` fournie par Express. Après déploiement, vérifier une entrée du journal d'audit depuis une connexion externe : elle doit contenir l'adresse IP publique du client et non une adresse privée `10.x`.
 
 ### Quota de stockage des fichiers
 
