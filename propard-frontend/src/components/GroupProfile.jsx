@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import React, {
   useCallback,
   useEffect,
@@ -879,7 +880,7 @@ export default function GroupProfile({
                       styles.changeAvatarButton
                     }
                   >
-                    📷
+                    <PropardIcon name="camera" size={18} />
                   </button>
 
                   {showAvatarInput && (
