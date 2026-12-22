@@ -167,11 +167,10 @@ export default function PrivacyPage() {
             empreinte HMAC est également calculée pour permettre les rapprochements
             techniques sans exposer l'adresse en clair. Les journaux Render ne
             contiennent pas l'adresse IP complète : ils contiennent uniquement
-            l'identifiant de l'événement et cette empreinte. Les adresses IP
-            enregistrées dans cette collection sont automatiquement supprimées
-            après 180 jours, sous réserve d'une conservation distincte légalement
-            nécessaire en cas d'incident ou de contentieux.
-          </p>
+            l'identifiant de l'événement et cette empreinte. Les enregistrements IP sont programmés pour suppression automatique après
+            180 jours. La consultation des adresses en clair est réservée au rôle
+            propriétaire et chaque consultation est elle-même inscrite dans les
+            journaux d'audit du personnel.</p>
         </div>
 
         <div style={styles.section}>
