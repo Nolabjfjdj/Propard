@@ -20,7 +20,7 @@ function renderInline(text, prefix = 'i') {
         trailing = url.slice(-1) + trailing;
         url = url.slice(0, -1);
       }
-      return <React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{trailing}{isImageUrl(url) && <img src={url} alt="Aperçu de l’image" loading="lazy" referrerPolicy="no-referrer" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 8 }} />}</React.Fragment>;
+      return <React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{trailing}{isImageUrl(url) && <img src={url} alt="Aperçu de l’image" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 8 }} />}</React.Fragment>;
     }
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {
