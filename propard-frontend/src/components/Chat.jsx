@@ -1968,7 +1968,7 @@ export default function Chat({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderTop: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
           {pendingAttachments.map(file => (
             <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, maxWidth: '100%', padding: '7px 10px', border: '1px solid var(--border)', borderRadius: 9, background: 'var(--bg-tertiary)' }}>
-              <PropardIcon name="file" size={17} />
+              <PropardIcon name="paperclip" size={17} />
               <span style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{file.name}</span>
               <span style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{(file.size / 1024 / 1024).toFixed(2)} Mo</span>
             </div>
