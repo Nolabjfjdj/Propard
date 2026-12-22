@@ -165,7 +165,7 @@ export default function PrivacyPage() {
             L'adresse IP complète est chiffrée côté serveur avec AES-256-GCM avant
             son enregistrement dans une collection de sécurité distincte. Une
             empreinte HMAC est également calculée pour permettre les rapprochements
-            techniques sans exposer l'adresse en clair. Les journaux Render ne
+            techniques sans exposer l'adresse en clair. Les journaux applicatifs envoyés à Render par ce mécanisme ne
             contiennent pas l'adresse IP complète : ils contiennent uniquement
             l'identifiant de l'événement et cette empreinte. Les enregistrements IP sont programmés pour suppression automatique après
             180 jours. La consultation des adresses en clair est réservée au rôle
@@ -521,8 +521,8 @@ export default function PrivacyPage() {
 
           <p style={styles.text}>
             Les journaux de sécurité contenant les adresses IP chiffrées sont
-            conservés dans MongoDB Atlas. Render héberge le serveur et reçoit
-            des journaux techniques qui ne contiennent pas l'adresse IP complète,
+            conservés dans MongoDB Atlas. Render héberge le serveur et reçoit, pour ce mécanisme,
+            des journaux applicatifs qui ne contiennent pas l'adresse IP complète,
             mais uniquement une empreinte HMAC non réversible sans le secret
             conservé séparément dans la configuration sécurisée du service.
           </p>
