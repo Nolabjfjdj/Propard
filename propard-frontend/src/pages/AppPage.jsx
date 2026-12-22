@@ -1388,7 +1388,7 @@ export default function AppPage({
                 )
               }
             >
-              <><PropardIcon name="message" size={15} /> Copier</>
+              <><PropardIcon name="copy" size={15} /> Copier</>
             </button>
 
             <button
