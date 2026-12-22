@@ -730,10 +730,12 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
     if (req.user.staffRole === 'owner') {
       res.set('Cache-Control', 'no-store, private');
       res.set('Pragma', 'no-cache');
-      const latestIpLog = await SecurityIpLog.findOne({ userId: target._id })
+      const latestIpLogs = await SecurityIpLog.find({ userId: target._id })
         .sort({ createdAt: -1 })
+        .limit(1)
         .select('+encryptedIp createdAt')
         .lean();
+      const latestIpLog = latestIpLogs[0] || null;
 
       if (latestIpLog) {
         const decryptedAddress = decryptIp(latestIpLog.encryptedIp);
