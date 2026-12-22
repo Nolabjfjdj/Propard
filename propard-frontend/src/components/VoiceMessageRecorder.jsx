@@ -65,7 +65,7 @@ export default function VoiceMessageRecorder({ disabled, onRecorded }) {
         const file = new File([blob], 'message-vocal-' + Date.now() + '.' + extension, { type: actualType });
         setBusy(true);
         try {
-          await onRecorded([file]);
+          await onRecorded([file], { immediate: true });
         } catch (err) {
           setError(err.message || 'Impossible d’envoyer le message vocal.');
         } finally {
