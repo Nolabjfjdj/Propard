@@ -2013,9 +2013,11 @@ export default function Chat({
           style={styles.input}
         />
 
+        {!isMobile && <>
         <button type="button" onClick={() => setPollOpen(true)} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '7px 9px', background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: 11 }}>Sondage</button>
         <ScheduledMessageControl token={token} scope="private" conversationId={friend?._id} disabled={!sharedKey || uploadingFiles || awaitingAttachmentAck} hasMessage={Boolean(input.trim())} onSchedule={scheduleMessage} />
         <EmojiPicker onSelect={emoji => setInput(value => value + emoji)} />
+        </>}
         <button
           onClick={sendMessage}
           style={styles.btn}
