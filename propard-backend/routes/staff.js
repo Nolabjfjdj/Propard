@@ -178,6 +178,8 @@ router.use(actionLimiter);
 router.use((req, res, next) => req.method === 'GET' ? staffReadLimiter(req, res, next) : next());
 
 router.get('/security/ip-logs/:userId', requireStaffRole('owner'), async (req, res) => {
+  res.set('Cache-Control', 'no-store, private');
+  res.set('Pragma', 'no-cache');
   try {
     if (!mongoose.isValidObjectId(req.params.userId)) {
       return res.status(400).json({ error: 'Identifiant utilisateur invalide.' });
