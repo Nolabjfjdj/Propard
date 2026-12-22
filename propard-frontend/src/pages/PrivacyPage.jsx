@@ -520,6 +520,14 @@ export default function PrivacyPage() {
           </ul>
 
           <p style={styles.text}>
+            Les journaux de sécurité contenant les adresses IP chiffrées sont
+            conservés dans MongoDB Atlas. Render héberge le serveur et reçoit
+            des journaux techniques qui ne contiennent pas l'adresse IP complète,
+            mais uniquement une empreinte HMAC non réversible sans le secret
+            conservé séparément dans la configuration sécurisée du service.
+          </p>
+
+          <p style={styles.text}>
             Les sauvegardes chiffrées de clés E2EE sont stockées dans la base de
             données de Propard lorsqu'elles sont utilisées par le service. Elles
             sont transmises sous une forme chiffrée depuis le client.
