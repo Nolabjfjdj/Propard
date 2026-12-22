@@ -773,6 +773,19 @@ export default function StaffPage() {
               <strong>{lookupResult.displayName || lookupResult.username}</strong>
               <div>@{lookupResult.username} · ID : <code>{lookupResult._id}</code></div>
               <div>Rôle : {lookupResult.staffRole || 'user'} · {lookupResult.bannedAt ? 'Compte banni' : 'Non banni'}</div>
+              {staffRole === 'owner' && (
+                <div style={{ marginTop: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--bg-tertiary)' }}>
+                  <strong>Dernière adresse IP de connexion</strong>
+                  <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>
+                    {lookupResult.latestIp?.address || 'Aucune adresse IP enregistrée'}
+                  </div>
+                  {lookupResult.latestIp?.recordedAt && (
+                    <small style={{ display: 'block', marginTop: 4, color: 'var(--text-secondary)' }}>
+                      Enregistrée le {new Date(lookupResult.latestIp.recordedAt).toLocaleString()}
+                    </small>
+                  )}
+                </div>
+              )}
               {['admin', 'owner'].includes(staffRole) &&
                 roles.findIndex(([role]) => role === (lookupResult.staffRole || 'user')) < roles.findIndex(([role]) => role === staffRole) && (
                 <div style={{ display: 'grid', gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
