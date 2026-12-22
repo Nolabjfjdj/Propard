@@ -19,6 +19,7 @@ const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
 const { isSoleOwner } = require('../utils/staffAllowlist');
 const { deleteFilesForUser, deleteFilesForGroup } = require('../services/fileCleanup');
+const { revokeAllSessions } = require('../services/sessionRevocation');
 
 const router = express.Router();
 
@@ -146,8 +147,7 @@ router.post('/password-reset/complete', resetCompleteLimiter, async (req, res) =
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
     user.passwordResetIssuedBy = null;
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    user.activeSessions = [];
+    await revokeAllSessions(user);
     await user.save();
 
     const disconnectUserSockets = req.app.get('disconnectUserSockets');
