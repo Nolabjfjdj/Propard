@@ -6,6 +6,8 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Report = require('../models/Report');
 const StaffAuditLog = require('../models/StaffAuditLog');
+const SecurityIpLog = require('../models/SecurityIpLog');
+const { decryptIp } = require('../services/securityIpLog');
 const SupportRequest = require('../models/SupportRequest');
 const Announcement = require('../models/Announcement');
 const { signAnnouncement } = require('../utils/announcementSignature');
@@ -174,6 +176,39 @@ router.post('/password-reset/complete', resetCompleteLimiter, async (req, res) =
 router.use(authMiddleware);
 router.use(actionLimiter);
 router.use((req, res, next) => req.method === 'GET' ? staffReadLimiter(req, res, next) : next());
+
+router.get('/security/ip-logs/:userId', requireStaffRole('owner'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.userId)) {
+      return res.status(400).json({ error: 'Identifiant utilisateur invalide.' });
+    }
+
+    const logs = await SecurityIpLog.find({ userId: req.params.userId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .select('+encryptedIp')
+      .lean();
+
+    const entries = logs.map(log => ({
+      id: log._id.toString(),
+      userId: log.userId.toString(),
+      ip: decryptIp(log.encryptedIp),
+      eventType: log.eventType,
+      createdAt: log.createdAt,
+      expiresAt: log.expiresAt
+    }));
+
+    await audit(req, 'security.ip_logs.viewed', {
+      targetUser: req.params.userId,
+      details: { returnedCount: entries.length }
+    });
+
+    return res.json({ logs: entries });
+  } catch (error) {
+    console.error('Security IP logs retrieval failed:', error.message);
+    return res.status(500).json({ error: 'Impossible de consulter les journaux IP.' });
+  }
+});
 
 router.post('/announcements/create', requireStaffRole('owner'), requireSoleOwner, announcementLimiter, async (req, res) => {
   try {
