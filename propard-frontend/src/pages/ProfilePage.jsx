@@ -817,7 +817,7 @@ export default function ProfilePage({
             style={styles.copyBtn}
             onClick={copyId}
           >
-            {copied ? '✓' : <PropardIcon name="message" size={16} />}
+            {copied ? '✓' : <PropardIcon name="copy" size={16} />}
           </button>
         </div>
 
