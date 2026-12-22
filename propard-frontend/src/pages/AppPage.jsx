@@ -1688,10 +1688,12 @@ export default function AppPage({
           <div style={styles.empty}>
             <p
               style={{
-                fontSize: '48px'
+                fontSize: '48px',
+                display: 'flex',
+                justifyContent: 'center'
               }}
             >
-              💬
+              <PropardIcon name="message" size={48} />
             </p>
 
             <p style={styles.emptyText}>
