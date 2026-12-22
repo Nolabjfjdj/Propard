@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import { useCallback, useEffect, useState } from 'react';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
@@ -122,7 +123,7 @@ export default function GlobalAnnouncement() {
       <div style={styles.card}>
 
         <div style={styles.icon}>
-          📢
+          <PropardIcon name="megaphone" size={26} />
         </div>
 
         <h2 style={styles.title}>
