@@ -831,11 +831,13 @@ export default function Chat({
     if (!initialDraft?.message || !initialDraft?.nonce || !sharedKey || initialDraftAppliedRef.current) return;
 
     const sentKey = `propard_chatgpt_sent_${initialDraft.nonce}`;
-    if (localStorage.getItem(sentKey) === 'sent') {
-      sessionStorage.removeItem('propard_chatgpt_pending_draft');
-      initialDraftAppliedRef.current = true;
-      return;
-    }
+    try {
+      if (localStorage.getItem(sentKey) === 'sent') {
+        sessionStorage.removeItem('propard_chatgpt_pending_draft');
+        initialDraftAppliedRef.current = true;
+        return;
+      }
+    } catch {}
 
     setInput(initialDraft.message);
     setIncomingDraftPending(true);
