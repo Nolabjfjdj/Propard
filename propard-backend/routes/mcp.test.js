@@ -6,6 +6,8 @@ const mcpRouter = require('./mcp');
 
 test('MCP tools declare OAuth scopes and read-only behavior', () => {
   assert.equal(mcpRouter.tools.length, 6);
+  assert.equal(mcpRouter.tools.some(tool => !tool.annotations.readOnlyHint), false);
+  assert.equal(mcpRouter.tools.some(tool => tool.name.endsWith('_write')), false);
 
   const expected = new Map([
     ['propard_get_my_profile', 'profile.read'],
