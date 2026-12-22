@@ -2538,7 +2538,7 @@ export default function GroupChat({
           {isMobile ? (
             <div style={{ position: 'relative' }}>
               <button type="button" onClick={() => setShowConversationToolsMenu(value => !value)} style={styles.callBtn} title="Outils de conversation" aria-label="Outils de conversation">⋯</button>
-              {showConversationToolsMenu && <div style={styles.actionMenu}>
+              {showConversationToolsMenu && <div style={styles.headerActionMenu}>
                 <ConversationGallery messages={messages} token={token} userId={myId} scope="group" conversationId={group._id} />
                 <ConversationSharedNote scope="group" conversationId={group._id} userId={myId} token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
                 <E2EEVerification scope="group" token={token} encryptionKey={key} keyVersion={group.keyVersion || 1} />
@@ -3215,7 +3215,7 @@ export default function GroupChat({
       >
         {isMobile ? (
           <div style={{ position: 'relative', flexShrink: 0 }}>
-            <button type="button" onClick={() => setShowComposerMenu(value => !value)} disabled=!key style={styles.plusButton} aria-label="Ouvrir les options de message" title="Options de message">+</button>
+            <button type="button" onClick={() => setShowComposerMenu(value => !value)} disabled={!key} style={styles.plusButton} aria-label="Ouvrir les options de message" title="Options de message">+</button>
             {showComposerMenu && <div style={styles.actionMenu}>
               <select aria-label="Durée avant disparition du message" value={messageExpiry} onChange={event => setMessageExpiry(Number(event.target.value))} disabled={!key || uploadingFiles || awaitingAttachmentAck} style={styles.menuSelect}>
             <option value={0}>Durée : Normal</option><option value={3600}>Durée : 1 heure</option><option value={86400}>Durée : 24 heures</option><option value={604800}>Durée : 7 jours</option>
@@ -3860,6 +3860,13 @@ const styles = {
     width: '38px', height: '38px', border: '1px solid var(--border)', borderRadius: '10px',
     background: 'var(--bg-tertiary)', color: 'var(--text-primary)', fontSize: '25px', lineHeight: 1,
     cursor: 'pointer', flexShrink: 0
+  },
+  headerActionMenu: {
+    position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 50,
+    display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px',
+    minWidth: '190px', maxWidth: 'min(260px, calc(100vw - 32px))', maxHeight: 'min(60vh, 420px)',
+    overflowY: 'auto', padding: '10px', border: '1px solid var(--border)', borderRadius: '12px',
+    background: 'var(--bg-secondary)', boxShadow: '0 8px 28px rgba(0,0,0,.24)'
   },
   actionMenu: {
     position: 'absolute', bottom: 'calc(100% + 10px)', left: 0, zIndex: 50,
