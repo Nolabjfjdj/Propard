@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useAuth } from './context/AuthContext';
 import AuthPage from './pages/AuthPage';
+import LandingPage from './pages/LandingPage';
 const AppPage = lazy(() => import('./pages/AppPage'));
 import HelpPage from './pages/HelpPage';
 import ContactPage from './pages/ContactPage';
@@ -172,22 +173,6 @@ export default function App() {
 
   useEffect(() => {
     if (loading) return;
-
-    if (path === '/' && !user) {
-      const hasLoggedInBefore =
-        localStorage.getItem('propard_has_logged_in') === 'true';
-
-      const destination = hasLoggedInBefore
-        ? '/login'
-        : '/register';
-
-      if (path !== destination) {
-        window.history.replaceState({}, '', destination);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      }
-
-      return;
-    }
 
     if ((path === '/login' || path === '/register') && user) {
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
@@ -406,7 +391,7 @@ export default function App() {
       );
     }
 
-    return null;
+    return <LandingPage />;
   }
 
   return (
