@@ -273,7 +273,7 @@ export default function AuthPage({ mode }) {
 
 
   const handleStaffLoginCode = async () => {
-    if (!username.trim() || !/^\\d{8}$/.test(staffLoginCode.trim())) {
+    if (!username.trim() || !/^[0-9]{8}$/.test(staffLoginCode.trim())) {
       setError('Entre ton pseudo et le code de connexion à 8 chiffres.');
       return;
     }
@@ -463,7 +463,7 @@ export default function AuthPage({ mode }) {
               <input
                 style={styles.input}
                 value={staffLoginCode}
-                onChange={event => setStaffLoginCode(event.target.value.replace(/\\D/g, '').slice(0, 8))}
+                onChange={event => setStaffLoginCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
                 placeholder="Code de connexion à 8 chiffres"
                 inputMode="numeric"
                 autoComplete="one-time-code"
