@@ -1,3 +1,4 @@
+import PropardIcon from './PropardIcon';
 import React, {
   useCallback,
   useEffect,
@@ -2550,7 +2551,7 @@ export default function GroupChat({
                 }
               }}
             >
-              📞
+              <PropardIcon name="phone" />
             </button>
             <button
               style={styles.callBtn}
@@ -2568,7 +2569,7 @@ export default function GroupChat({
                 }
               }}
             >
-              📹
+              <PropardIcon name="video" />
             </button>
           </div>
 
@@ -2583,8 +2584,8 @@ export default function GroupChat({
           >
             {group.owner?.toString() ===
             myId
-              ? '🗑️'
-              : '🚪'}
+              ? <PropardIcon name="trash" />
+              : <PropardIcon name="door" />}
           </button>
         </div>
 
