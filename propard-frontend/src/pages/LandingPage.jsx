@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import PropardIcon from '../components/PropardIcon';
 import './LandingPage.css';
 
 const features = [
