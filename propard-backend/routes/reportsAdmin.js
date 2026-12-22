@@ -8,6 +8,7 @@ const authMiddleware = require('../middleware/auth');
 const { requireStaffRole } = require('../middleware/staffRoles');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
+const { encryptIp } = require('../services/securityIpLog');
 
 const router = express.Router();
 
@@ -119,7 +120,7 @@ router.post(
         actor: req.user.id,
         action: 'report.bulk_review.accessed',
         details: { count: reports.length },
-        ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+        ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
         userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
       });
 
@@ -214,7 +215,7 @@ router.post(
         action: 'report.status.changed',
         targetReport: report._id,
         details: { previousStatus, newStatus: status },
-        ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+        ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
         userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
       });
 
@@ -283,7 +284,7 @@ router.post(
         action: 'report.deleted',
         targetReport: reportId,
         details: { deletedCount: result.deletedCount },
-        ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+        ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
         userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
       });
 
