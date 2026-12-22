@@ -1297,6 +1297,8 @@ export default function AppPage({
               target="_blank"
               rel="noreferrer"
               style={styles.discordLink}
+              aria-label="Rejoindre le Discord de Propard"
+              title="Discord"
             >
               <img src="/icons/discord.svg" alt="Discord" style={{ width: 22, height: 22, display: 'block' }} />
             </a>
@@ -1516,7 +1518,7 @@ export default function AppPage({
               title="Propard Space"
               aria-label="Ouvrir Propard Space"
             >
-              🚀
+              <PropardIcon name="gamepad" size={22} />
             </button>
           )}
 
