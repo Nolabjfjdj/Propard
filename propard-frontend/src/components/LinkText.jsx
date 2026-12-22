@@ -19,7 +19,7 @@ export default function LinkText({ text = '' }) {
     }
     if (match.index > last) parts.push(value.slice(last, match.index));
     const key = 'url-' + index++;
-    parts.push(<React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{isImageUrl(url) && <img src={url} alt="Aperçu de l’image" loading="lazy" referrerPolicy="no-referrer" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 8 }} />}</React.Fragment>);
+    parts.push(<React.Fragment key={key}><SafeLink href={url}>{url}</SafeLink>{isImageUrl(url) && <img src={url} alt="Aperçu de l’image" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 8 }} />}</React.Fragment>);
     if (trailing) parts.push(trailing);
     last = match.index + match[0].length;
   }
