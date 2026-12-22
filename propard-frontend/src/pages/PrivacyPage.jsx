@@ -171,6 +171,13 @@ export default function PrivacyPage() {
             180 jours. La consultation des adresses en clair est réservée au rôle
             propriétaire et chaque consultation est elle-même inscrite dans les
             journaux d'audit du personnel.</p>
+          <p style={styles.text}>
+            Les actions réalisées par les membres du personnel peuvent également
+            donner lieu à des journaux d'audit contenant leur adresse IP. Les
+            nouvelles entrées de ces journaux enregistrent cette adresse sous
+            forme chiffrée. Les entrées historiques créées avant la mise en place
+            de ce chiffrement peuvent encore contenir une adresse IP en clair.
+          </p>
         </div>
 
         <div style={styles.section}>
