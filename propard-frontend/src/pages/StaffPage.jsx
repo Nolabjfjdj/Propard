@@ -175,12 +175,12 @@ export default function StaffPage() {
           const isNewRequest = previousSignature === undefined && item.status === 'new';
           const isNewUserMessage = previousSignature !== undefined && signature !== previousSignature &&
             [...(item.messages || [])].reverse().find(message => message.senderType === 'user');
-          const enabled = item.kind === 'password_reset' ? preferences.passwordReset : preferences.support;
+          const enabled = ['password_reset', 'login_code'].includes(item.kind) ? preferences.passwordReset : preferences.support;
           if (!enabled || (!isNewRequest && !isNewUserMessage)) return [];
           return [{
             id: `help:${item._id}:${signature}`,
-            category: item.kind === 'password_reset' ? 'passwordReset' : 'support',
-            title: isNewRequest ? (item.kind === 'password_reset' ? 'Nouvelle demande de récupération' : 'Nouvelle demande de support') : 'Nouveau message de support',
+            category: ['password_reset', 'login_code'].includes(item.kind) ? 'passwordReset' : 'support',
+            title: isNewRequest ? (item.kind === 'login_code' ? 'Nouvelle demande de code de connexion' : item.kind === 'password_reset' ? 'Nouvelle demande de récupération' : 'Nouvelle demande de support') : 'Nouveau message de support',
             message: `@${item.username}${typeof isNewUserMessage === 'object' && isNewUserMessage.text ? ` · ${isNewUserMessage.text.slice(0, 100)}` : ''}`,
             createdAt: isNewUserMessage?.createdAt || item.createdAt
           }];
@@ -256,6 +256,7 @@ export default function StaffPage() {
             'account_help.status_updated': 'Demande de support mise à jour',
             'account_help.request_deleted': 'Demande de support supprimée',
             'account_help.recovery_code_issued': 'Code de récupération créé',
+            'account_help.login_code_issued': 'Code de connexion créé',
             'user.password_reset.issued': 'Code de réinitialisation créé',
             'user.password_reset.completed': 'Mot de passe réinitialisé',
             'staff.bootstrap.completed': 'Propriétaire initial configuré'
@@ -848,7 +849,7 @@ export default function StaffPage() {
               {accountHelpRequests.slice((helpPage - 1) * helpPageSize, helpPage * helpPageSize).map(item => (
                 <article key={item._id} style={{ padding: 12, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-tertiary)' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                    <strong>{item.kind === 'password_reset' ? '🔐 Mot de passe oublié' : '💬 Support'} · @{item.username}</strong>
+                    <strong>{item.kind === 'login_code' ? 'Code de connexion' : item.kind === 'password_reset' ? 'Mot de passe oublié' : 'Support'} · @{item.username}</strong>
                     <span style={{ fontSize: 12 }}>{item.status === 'new' ? 'Nouvelle' : item.status === 'in_progress' ? 'En cours' : 'Résolue'}</span>
                   </div>
                   <small style={{ display: 'block', opacity: 0.75, marginTop: 5 }}>{new Date(item.createdAt).toLocaleString()} · {item.userId ? 'Compte trouvé' : 'Compte non trouvé à la réception'}</small>
@@ -883,8 +884,8 @@ export default function StaffPage() {
                     <button type="button" style={buttonStyle} onClick={() => sendHelpReply(item._id)} disabled={helpReplySaving === item._id}>{helpReplySaving === item._id ? 'Envoi…' : 'Envoyer la réponse'}</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'resolved')}>Marquer résolue</button>
                     <button type="button" style={buttonStyle} onClick={() => updateHelpRequestStatus(item._id, 'new')}>Remettre en nouvelle</button>
-                    {['support', 'junior_moderator', 'moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && item.kind === 'password_reset' && item.userId && (
-                      <button type="button" style={buttonStyle} onClick={() => issueRequestRecoveryCode(item._id)}>Valider et envoyer un code temporaire</button>
+                    {['support', 'junior_moderator', 'moderator', 'senior_moderator', 'admin', 'owner'].includes(staffRole) && ['password_reset', 'login_code'].includes(item.kind) && item.userId && (
+                      <button type="button" style={buttonStyle} onClick={() => issueRequestRecoveryCode(item._id)}>{item.kind === 'login_code' ? 'Valider et envoyer un code de connexion' : 'Valider et envoyer un code temporaire'}</button>
                     )}
                     {['senior_moderator', 'admin', 'owner'].includes(staffRole) && item.status === 'resolved' && (
                       <button
