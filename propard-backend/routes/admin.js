@@ -9,6 +9,7 @@ const authMiddleware = require('../middleware/auth');
 const { roleLevel } = require('../middleware/staffRoles');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { getClientIp } = require('../utils/clientIp');
+const { encryptIp } = require('../services/securityIpLog');
 const { isSoleOwner } = require('../utils/staffAllowlist');
 const { revokeAllSessions } = require('../services/sessionRevocation');
 
@@ -33,7 +34,7 @@ async function auditAdminAction(req, action, targetUser = null, details = null) 
     action,
     targetUser,
     details,
-    ip: typeof getClientIp(req) === 'string' ? getClientIp(req).slice(0, 128) : null,
+    ip: typeof getClientIp(req) === 'string' ? encryptIp(getClientIp(req)) : null,
     userAgent: typeof req.get('user-agent') === 'string' ? req.get('user-agent').slice(0, 512) : null
   });
 }
