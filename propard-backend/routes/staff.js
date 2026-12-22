@@ -736,15 +736,22 @@ router.get('/users/search', requireStaffRole('support'), async (req, res) => {
         .lean();
 
       if (latestIpLog) {
+        const decryptedAddress = decryptIp(latestIpLog.encryptedIp);
         latestIp = {
-          address: decryptIp(latestIpLog.encryptedIp),
-          recordedAt: latestIpLog.createdAt
+          address: decryptedAddress,
+          recordedAt: latestIpLog.createdAt,
+          decryptionFailed: !decryptedAddress
         };
       }
 
       await audit(req, 'security.ip_logs.viewed', {
         targetUser: target._id,
-        details: { returnedCount: latestIp ? 1 : 0, source: 'account_lookup' }
+        details: {
+          returnedCount: latestIp?.address ? 1 : 0,
+          recordFound: Boolean(latestIpLog),
+          decryptionFailed: Boolean(latestIpLog && latestIp?.decryptionFailed),
+          source: 'account_lookup'
+        }
       });
     }
 
