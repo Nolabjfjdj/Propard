@@ -608,6 +608,7 @@ const styles = {
     top: '20px',
     right: '20px',
     background: 'var(--bg-tertiary)',
+    color: 'var(--accent)',
     border: '1px solid var(--border)',
     borderRadius: '8px',
     padding: '8px 12px',
@@ -677,6 +678,7 @@ const styles = {
   eyeBtn: {
     position: 'absolute',
     right: '10px',
+    color: 'var(--accent)',
     top: '50%',
     transform: 'translateY(-50%)',
     background: 'transparent',
