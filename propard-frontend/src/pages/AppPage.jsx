@@ -1318,7 +1318,7 @@ export default function AppPage({
                 onClick={() =>
                   setShowSidebar(false)
                 }
-                style={{ ...styles.iconBtn, color: 'var(--accent)' }}
+                style={{ ...styles.iconBtn, color: 'var(--text-primary)' }}
               >
                 ✕
               </button>
@@ -2387,7 +2387,7 @@ const styles = {
 
   hamburger: {
     background: 'var(--bg-tertiary)',
-    color: 'var(--accent)',
+    color: 'var(--text-primary)',
     border: '1px solid var(--border)',
     borderRadius: '8px',
     padding: '6px 10px',
